@@ -68,6 +68,7 @@ const {
   () => settingsForm.screenshotIntervalSeconds,
   () => authState.authenticated,
   () => authState.authenticated && activeTab.value === "devices" && !selectedDevice.value,
+  () => selectedDevice.value?.serial ?? "",
 );
 
 // 预热会装图标服务（写操作），只读访问下不触发

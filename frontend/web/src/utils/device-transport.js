@@ -22,6 +22,8 @@ export function deviceSupportsDisconnect(device) {
     return false;
   }
 
+  if (typeof device.disconnectable === "boolean") return device.disconnectable;
+
   if (typeof device.wireless === "boolean") {
     return device.wireless;
   }

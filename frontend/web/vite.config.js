@@ -13,6 +13,10 @@ const apiProxy = {
   timeout: 120_000,
   proxyTimeout: 120_000,
   configure(proxy) {
+    // Match the production frontend: trust only the actual local TLS listener.
+    const setProtocol = (proxyReq, req) => proxyReq.setHeader("x-forwarded-proto", req.socket.encrypted ? "https" : "http");
+    proxy.on("proxyReq", setProtocol);
+    proxy.on("proxyReqWs", setProtocol);
     proxy.on("error", (error, request) => {
       console.error(
         `[vite] http proxy error: ${request?.url ?? "/api"} -> ${backendOrigin}`,

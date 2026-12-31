@@ -20,7 +20,7 @@ function isLoopbackHost(hostname) {
   return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1" || hostname === "[::1]";
 }
 
-function proxyUpgradeRequest(clientReq, clientSocket, clientHead, backendOrigin, requestUrl) {
+function proxyUpgradeRequest(clientReq, clientSocket, clientHead, backendOrigin, requestUrl, frontendHttps) {
   const backendUrl = new URL(backendOrigin);
   const isTls = backendUrl.protocol === "https:";
   const backendClient = isTls ? https : http;
@@ -35,6 +35,8 @@ function proxyUpgradeRequest(clientReq, clientSocket, clientHead, backendOrigin,
     headers: {
       ...clientReq.headers,
       host: backendUrl.host,
+      // Overwrite a client-supplied header; only the actual frontend TLS state is trusted.
+      "x-forwarded-proto": frontendHttps ? "https" : "http",
     },
   });
 
@@ -46,6 +48,14 @@ function proxyUpgradeRequest(clientReq, clientSocket, clientHead, backendOrigin,
   proxyReq.on("error", destroyBoth);
 
   proxyReq.on("response", (proxyRes) => {
+    if (requestUrl.pathname === "/api/adb-relay/ws") {
+      // A denied authorization is an HTTP response, not an unexplained EOF.
+      // Do not forward arbitrary backend headers or body over the upgrade.
+      const code = proxyRes.statusCode ?? 502;
+      proxyRes.resume();
+      clientSocket.end(`HTTP/1.1 ${code} ${http.STATUS_CODES[code] ?? "Denied"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      return;
+    }
     proxyRes.resume();
     destroyBoth();
   });
@@ -55,19 +65,10 @@ function proxyUpgradeRequest(clientReq, clientSocket, clientHead, backendOrigin,
       buildUpgradeResponse(proxyRes.statusCode ?? 101, proxyRes.statusMessage ?? "Switching Protocols", proxyRes.headers),
     );
 
-    const pending = [];
-
-    if (proxyHead?.length) {
-      pending.push(proxyHead);
-    }
-
-    if (clientHead?.length) {
-      pending.push(clientHead);
-    }
-
-    if (pending.length > 0) {
-      proxySocket.write(Buffer.concat(pending));
-    }
+    // Upgrade parsers may read bytes beyond HTTP headers. Return each
+    // direction to its actual recipient, never echo backend frames upstream.
+    if (proxyHead?.length) clientSocket.write(proxyHead);
+    if (clientHead?.length) proxySocket.write(clientHead);
 
     proxySocket.pipe(clientSocket);
     clientSocket.pipe(proxySocket);
@@ -96,6 +97,6 @@ export function attachApiWebSocketProxy(server, options) {
       return;
     }
 
-    proxyUpgradeRequest(clientReq, clientSocket, clientHead, backendOrigin, requestUrl);
+    proxyUpgradeRequest(clientReq, clientSocket, clientHead, backendOrigin, requestUrl, frontendHttps);
   });
 }

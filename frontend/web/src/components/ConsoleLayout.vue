@@ -6,7 +6,7 @@ import DeviceWorkspace from "./DeviceWorkspace.vue";
 import DevicesPanel from "./DevicesPanel.vue";
 import GroupControlPanel from "./GroupControlPanel.vue";
 import LogsPanel from "./LogsPanel.vue";
-import MobileBottomNav from "./MobileBottomNav.vue";
+import MobileNavDrawer from "./MobileNavDrawer.vue";
 import McpPanel from "./McpPanel.vue";
 import SettingsPanel from "./SettingsPanel.vue";
 import { useMobileLayout } from "../composables/useMobileLayout.js";
@@ -138,6 +138,13 @@ function handleTabChange(tabId) {
       @update:active-tab="handleTabChange"
       @logout="emit('logout')"
     />
+    <MobileNavDrawer
+      v-else-if="!workspaceDevice"
+      :active-tab="effectiveTab"
+      :read-only="readOnly"
+      @update:active-tab="handleTabChange"
+      @logout="emit('logout')"
+    />
     <main
       class="main-panel"
       :class="{
@@ -187,11 +194,5 @@ function handleTabChange(tabId) {
         @logout="emit('logout')"
       />
     </main>
-    <MobileBottomNav
-      v-if="isMobileLayout && !workspaceDevice"
-      :active-tab="effectiveTab"
-      :read-only="readOnly"
-      @update:active-tab="handleTabChange"
-    />
   </div>
 </template>

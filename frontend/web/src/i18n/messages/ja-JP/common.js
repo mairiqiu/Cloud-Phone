@@ -1,4 +1,29 @@
 export default {
+  adbRelay: {
+    "title": "ADB リレー",
+    "close": "閉じる",
+    "warning": "ADB はこの端末に対して高い権限を持ち、データの読み取り、アプリのインストール、Shell コマンドの実行ができます。信頼するクライアントだけに一時的に許可してください。公開ポートは自動的に開きません。",
+    "state": "状態",
+    "enabled": "許可済み",
+    "disabled": "未許可",
+    "loading": "読み込み中",
+    "unknown": "不明",
+    "expires": "有効期限",
+    "connections": "現在の接続数",
+    "offline": "端末はオフラインです。新規許可はできませんが、既存の許可は取り消せます。",
+    "consent": "高権限のリスクを理解し、この端末だけを許可します。",
+    "enable": "30 分間有効にする",
+    "disable": "許可を取り消して切断",
+    "invalidResponse": "サーバーから無効なリレー状態が返されました。",
+    "requestFailed": "リレー要求に失敗しました。再試行してください。",
+    "cliTitle": "PC から接続",
+    "cliHelp": "既存の Cloud-Phone 管理者パスワードで CLI にログインしてください。コマンドに認証情報を書かないでください。",
+    "httpsRequired": "このページは HTTPS ではありません。例の HTTPS-origin を信頼する HTTPS エンドポイントに置き換えてください。",
+    "nextTerminal": "CLI を実行したまま別のターミナルで実行：",
+    "copy": "コマンドをコピー",
+    "copied": "コピーしました",
+    "copyFailed": "クリップボードにアクセスできません。手動でコピーしてください。"
+  },
   common: {
     confirmTitle: "確認",
     confirm: "OK",
@@ -11,6 +36,8 @@ export default {
     back: "戻る",
   },
   sidebar: {
+    openMenu: "メニューを開く",
+    closeMenu: "メニューを閉じる",
     brandTitle: "デバイスコンソール",
     navLabel: "メインナビゲーション",
     devices: "デバイス",

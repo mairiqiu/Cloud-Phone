@@ -1,4 +1,29 @@
 export default {
+  adbRelay: {
+    "title": "ADB 中繼",
+    "close": "關閉",
+    "warning": "ADB 具備此裝置的高權限，可讀取資料、安裝應用程式及執行 Shell 命令。僅對信任的用戶端暫時授權；不會自動開放公網連接埠。",
+    "state": "狀態",
+    "enabled": "已授權",
+    "disabled": "未授權",
+    "loading": "載入中",
+    "unknown": "未知",
+    "expires": "到期時間",
+    "connections": "目前連線",
+    "offline": "此裝置已離線，無法新開授權；仍可關閉既有授權。",
+    "consent": "我理解高權限風險，只授權此裝置。",
+    "enable": "開啟 30 分鐘",
+    "disable": "關閉授權並中斷連線",
+    "invalidResponse": "伺服器傳回無效的中繼狀態。",
+    "requestFailed": "中繼請求失敗，請重試。",
+    "cliTitle": "在 PC 上連線",
+    "cliHelp": "使用原 Cloud-Phone 管理員密碼登入 CLI。請勿將密鑰及密碼寫入命令。",
+    "httpsRequired": "此頁面不是 HTTPS；請將範例中的 HTTPS-origin 換成受信任的 HTTPS 入口。",
+    "nextTerminal": "保持 CLI 執行，在另一個終端機執行：",
+    "copy": "複製命令",
+    "copied": "已複製",
+    "copyFailed": "無法存取剪貼簿，請手動複製。"
+  },
   common: {
     confirmTitle: "請確認",
     confirm: "確定",
@@ -11,6 +36,8 @@ export default {
     back: "返回",
   },
   sidebar: {
+    openMenu: "開啟選單",
+    closeMenu: "關閉選單",
     brandTitle: "裝置控制台",
     navLabel: "主導覽",
     devices: "裝置",

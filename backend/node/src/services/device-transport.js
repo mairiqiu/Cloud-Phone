@@ -21,9 +21,14 @@ export function isWirelessAdbSerial(serial) {
   return Number.isInteger(port) && port >= 1 && port <= 65535;
 }
 
+export function isMdnsWirelessAdbSerial(serial) {
+  return typeof serial === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]*\._adb-tls-connect\._tcp\.?$/i.test(serial);
+}
+
 export function withConnectionType(device) {
   return {
     ...device,
-    wireless: isWirelessAdbSerial(device.serial),
+    wireless: isWirelessAdbSerial(device.serial) || isMdnsWirelessAdbSerial(device.serial),
+    disconnectable: isWirelessAdbSerial(device.serial),
   };
 }

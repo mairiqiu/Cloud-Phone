@@ -1,4 +1,29 @@
 export default {
+  adbRelay: {
+    "title": "ADB relay",
+    "close": "Close",
+    "warning": "ADB has high privileges on this device: it can read data, install apps and execute shell commands. Grant temporary access only to trusted clients. No public port is automatically opened.",
+    "state": "Status",
+    "enabled": "Authorized",
+    "disabled": "Not authorized",
+    "loading": "Loading",
+    "unknown": "Unknown",
+    "expires": "Expires at",
+    "connections": "Active connections",
+    "offline": "This device is offline. You may revoke an existing grant, but cannot enable a new one.",
+    "consent": "I understand the high-privilege risk and authorize this device only.",
+    "enable": "Enable for 30 minutes",
+    "disable": "Revoke and disconnect",
+    "invalidResponse": "The server returned invalid relay status.",
+    "requestFailed": "Relay request failed. Please retry.",
+    "cliTitle": "Connect from a PC",
+    "cliHelp": "Sign in to the CLI with your existing Cloud-Phone administrator password. Do not include passwords or keys in commands.",
+    "httpsRequired": "This page is not HTTPS. Replace HTTPS-origin in the example with your trusted HTTPS endpoint.",
+    "nextTerminal": "Keep the CLI running and use a second terminal:",
+    "copy": "Copy command",
+    "copied": "Copied",
+    "copyFailed": "Could not access clipboard; copy manually."
+  },
   common: {
     confirmTitle: "Please confirm",
     confirm: "Confirm",
@@ -11,6 +36,8 @@ export default {
     back: "Back",
   },
   sidebar: {
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
     brandTitle: "Device console",
     navLabel: "Main navigation",
     devices: "Devices",

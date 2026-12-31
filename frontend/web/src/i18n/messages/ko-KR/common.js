@@ -1,4 +1,29 @@
 export default {
+  adbRelay: {
+    "title": "ADB 중계",
+    "close": "닫기",
+    "warning": "ADB는 이 기기에서 데이터 읽기, 앱 설치, 셸 명령 실행 등 높은 권한을 가집니다. 신뢰하는 클라이언트에만 임시로 허용하세요. 공용 포트는 자동으로 열리지 않습니다.",
+    "state": "상태",
+    "enabled": "허용됨",
+    "disabled": "허용 안 됨",
+    "loading": "불러오는 중",
+    "unknown": "알 수 없음",
+    "expires": "만료 시간",
+    "connections": "현재 연결",
+    "offline": "기기가 오프라인입니다. 새 권한을 부여할 수 없지만 기존 권한을 취소할 수 있습니다.",
+    "consent": "높은 권한의 위험을 이해하고 이 기기만 허용합니다.",
+    "enable": "30분간 허용",
+    "disable": "권한 취소 및 연결 종료",
+    "invalidResponse": "서버에서 잘못된 중계 상태를 반환했습니다.",
+    "requestFailed": "중계 요청에 실패했습니다. 다시 시도하세요.",
+    "cliTitle": "PC에서 연결",
+    "cliHelp": "기존 Cloud-Phone 관리자 암호로 CLI에 로그인하세요. 명령에 암호나 키를 넣지 마세요.",
+    "httpsRequired": "이 페이지는 HTTPS가 아닙니다. 예시의 HTTPS-origin을 신뢰할 수 있는 HTTPS 주소로 바꾸세요.",
+    "nextTerminal": "CLI를 실행한 상태로 다른 터미널에서 실행하세요:",
+    "copy": "명령 복사",
+    "copied": "복사됨",
+    "copyFailed": "클립보드에 접근할 수 없습니다. 직접 복사하세요."
+  },
   common: {
     confirmTitle: "확인",
     confirm: "확인",
@@ -11,6 +36,8 @@ export default {
     back: "뒤로",
   },
   sidebar: {
+    openMenu: "메뉴 열기",
+    closeMenu: "메뉴 닫기",
     brandTitle: "기기 콘솔",
     navLabel: "주 메뉴",
     devices: "기기",

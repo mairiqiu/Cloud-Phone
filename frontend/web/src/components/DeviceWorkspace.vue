@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import AdbRelayDialog from "./AdbRelayDialog.vue";
 import AppIcon from "./AppIcon.vue";
 import DeviceAppManager from "./DeviceAppManager.vue";
 import DeviceCastViewport from "./DeviceCastViewport.vue";
@@ -58,6 +59,7 @@ const filesExplorerOpen = ref(false);
 const filesExplorerPath = ref(null);
 const appsManagerOpen = ref(false);
 const terminalOpen = ref(false);
+const adbRelayOpen = ref(false);
 const mobileCastOptionsOpen = ref(false);
 const isMobileLayout = ref(false);
 const mobileCastOptionsInitialized = ref(false);
@@ -571,6 +573,15 @@ async function handleViewportFullscreenChange(isFullscreen) {
           <AppIcon name="arrow-left" />
           <span>返回设备列表</span>
         </button>
+        <button
+          v-if="!readOnly && device.platform === 'android'"
+          type="button"
+          class="device-workspace__back"
+          @click="adbRelayOpen = true"
+        >
+          <AppIcon name="link" />
+          <span>{{ t("adbRelay.title") }}</span>
+        </button>
         <div class="device-workspace__meta">
           <h2>{{ device.displayName }}</h2>
           <p>
@@ -673,6 +684,12 @@ async function handleViewportFullscreenChange(isFullscreen) {
       />
     </div>
 
+    <AdbRelayDialog
+      v-if="adbRelayOpen && !readOnly && device.platform === 'android'"
+      :device="device"
+      :key="device.serial"
+      @close="adbRelayOpen = false"
+    />
     <DeviceFileExplorer
       v-if="!readOnly"
       :device="device"

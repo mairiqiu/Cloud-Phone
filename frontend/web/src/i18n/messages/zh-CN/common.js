@@ -1,4 +1,29 @@
 export default {
+  adbRelay: {
+    "title": "ADB 中转",
+    "close": "关闭",
+    "warning": "ADB 具有此设备的高权限，可读取数据、安装应用及执行 Shell 命令。仅对信任的客户端临时授权；不是自动开放公网端口。",
+    "state": "状态",
+    "enabled": "已授权",
+    "disabled": "未授权",
+    "loading": "正在加载",
+    "unknown": "未知",
+    "expires": "到期时间",
+    "connections": "当前连接",
+    "offline": "此设备已离线，不能新开授权；仍可关闭已有授权。",
+    "consent": "我理解高权限风险，仅授权此设备。",
+    "enable": "开启 30 分钟",
+    "disable": "关闭授权并断开连接",
+    "invalidResponse": "服务器返回的中转状态无效。",
+    "requestFailed": "中转请求失败，请重试。",
+    "cliTitle": "在 PC 上连接",
+    "cliHelp": "使用原 Cloud-Phone 管理员密码登录 CLI。密钥及密码不要写入命令。",
+    "httpsRequired": "此网页不是 HTTPS；请将示例中的 HTTPS-origin 替换成可信的 HTTPS 入口。",
+    "nextTerminal": "保持 CLI 运行，在另一个终端执行：",
+    "copy": "复制命令",
+    "copied": "已复制",
+    "copyFailed": "无法访问剪贴板，请手动复制。"
+  },
   common: {
     confirmTitle: "请确认",
     confirm: "确定",
@@ -11,6 +36,8 @@ export default {
     back: "返回",
   },
   sidebar: {
+    openMenu: "打开菜单",
+    closeMenu: "关闭菜单",
     brandTitle: "设备控制台",
     navLabel: "主导航",
     devices: "设备",

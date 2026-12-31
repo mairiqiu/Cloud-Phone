@@ -21,3 +21,5 @@
 /* T-434：Windows 桌面壳语义色 token + 深色组件级修补 */
 @import "./win-tokens.css";
 @import "./theme-dark.css";
+
+@import "./mobile-nav-drawer.css";

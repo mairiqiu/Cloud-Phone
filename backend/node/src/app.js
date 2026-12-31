@@ -1,5 +1,6 @@
 import http from "node:http";
 
+import { adbRelay, isTrustedRelayHttps } from "./services/adb-relay.js";
 import { APP_VERSION } from "./config/version.js";
 import { captureDeviceScreenshot } from "./services/device-screenshot.js";
 import { resolveDevicePlatform } from "./services/device-platform-registry.js";
@@ -29,7 +30,8 @@ import { serveMetricsIfAuthorized, trackHttpRequest } from "./metrics/http.js";
 import { resolveShareToken } from "./services/share-tokens.js";
 import { isSecureRequest } from "./utils/request-https.js";
 import { parseCookies } from "./utils/cookies.js";
-import { applyCors, rejectOversizedRequest, sendEmpty } from "./utils/http.js";
+import { decryptPayload } from "./utils/api-crypto.js";
+import { applyCors, rejectOversizedRequest, sendEmpty, readJsonBody, sendJson } from "./utils/http.js";
 import {
   attachResponseEncryption,
   getLoginWireKey,
@@ -69,7 +71,7 @@ const VIEWER_ALLOWED_WRITE = [
 ];
 
 function isViewerAllowed(pathname, method) {
-  if (pathname.startsWith("/api/share") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/mcp-admin")) {
+  if (/^\/api\/devices\/[^/]+\/adb-relay$/.test(pathname) || pathname.startsWith("/api/adb-relay") || pathname.startsWith("/api/share") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/mcp-admin")) {
     return false;
   }
 
@@ -95,7 +97,7 @@ function sendUnauthorized(res) {
  * 请求处理函数单独导出：HTTP 与 HTTPS（BACKEND_TLS=1）共用同一套逻辑，
  * 避免为 TLS 复制整份路由分发。
  */
-export function createRequestHandler() {
+export function createRequestHandler({ relay = adbRelay, relayDevices = listAllDevices } = {}) {
   return async (req, res) => {
     const { method, url } = req;
     trackHttpRequest(req, res);
@@ -104,7 +106,9 @@ export function createRequestHandler() {
     const cookies = parseCookies(req.headers.cookie);
     const sessionToken = getSessionTokenFromCookies(cookies);
 
-    applyCors(req, res);
+    const isRelayDeviceList = pathname === "/api/adb-relay/devices";
+    if (isRelayDeviceList) res.setHeader("Cache-Control","no-store");
+    else applyCors(req, res);
 
     if (pathname === "/api/mcp") {
       await handleMcpRequest(req, res);
@@ -128,6 +132,7 @@ export function createRequestHandler() {
     }
 
     let accessRole = "admin";
+    let adminSession = null;
     // 审计用身份：管理员会话与分享访客要能区分开，日志的 actor 列由服务端判定，
     // 不接受客户端自报（否则日志里的"谁干的"可以被伪造）。
     let accessActor = "admin";
@@ -136,6 +141,7 @@ export function createRequestHandler() {
       const session = await requireApiSession(sessionToken);
 
       if (session) {
+        adminSession = session;
         attachResponseEncryption(res, session.encryptionKey);
       } else {
         // 没有管理员会话时再试只读分享令牌：viewer 只能读，写一律 403
@@ -219,7 +225,7 @@ export function createRequestHandler() {
 
     if (method === "GET" && pathname === "/api/devices") {
       try {
-        const { adbPath, hdcPath, devices, total, host } = await listAllDevices({rememberWireless: accessRole !== "viewer"});
+        const { adbPath, hdcPath, devices, total, host } = await listAllDevices({rememberWireless: accessRole !== "viewer", preferred: requestUrl.searchParams.get("preferred") ?? ""});
         sendProtectedJson(res, 200, {
           success: true,
           version: APP_VERSION,
@@ -236,6 +242,59 @@ export function createRequestHandler() {
           error: "devices_list_failed",
           message: error instanceof Error ? error.message : "Unknown error",
         });
+      }
+      return;
+    }
+
+    // The CLI saves only its existing session cookie, never the response
+    // encryption key. This narrow read-only HTTPS endpoint exposes only the
+    // minimum device metadata; all existing API responses remain encrypted.
+    if (isRelayDeviceList && method === "GET") {
+      if (!adminSession || !isTrustedRelayHttps(req)) {
+        sendJson(res,403,{success:false,error:"https_admin_required"});
+        return;
+      }
+      try {
+        const { devices } = await relayDevices({rememberWireless:false,preferred:relay.enabledSerials()[0] ?? ""});
+        if (!await requireApiSession(sessionToken)) {
+          sendJson(res,401,{success:false,error:"unauthorized"});
+          return;
+        }
+        sendJson(res,200,{success:true,expiresAt:new Date(adminSession.expiresAt).getTime(),
+          devices:devices.filter(device => device.platform === "android").map(device => {
+            const status = relay.status(device.serial);
+            return {serial:device.serial,name:device.displayName || device.model || device.serial,
+              connected:!!device.connected,enabled:status.enabled,expiresAt:status.expiresAt};
+          })});
+      } catch {
+        sendJson(res,503,{success:false,error:"device_list_unavailable"});
+      }
+      return;
+    }
+
+    const adbRelayMatch = pathname.match(/^\/api\/devices\/([^/]+)\/adb-relay$/);
+    if (adbRelayMatch && ["GET","POST","DELETE"].includes(method)) {
+      if (!isTrustedRelayHttps(req)) {
+        sendProtectedJson(res,403,{success:false,error:"https_required",message:"ADB 转发需要 HTTPS 入口。"});
+        return;
+      }
+      try {
+        const serial = decodeURIComponent(adbRelayMatch[1]);
+        // A real authenticated encrypted request is required (even for {}).
+        // A cross-site HTML form must never be able to authorize a relay.
+        if (method !== "GET") {
+          const body = await readJsonBody(req,{maxBytes:4096});
+          if (!body?.encrypted || req.headers["x-encrypted-request"] !== "1" || !res.apiEncryptionKey) {
+            sendProtectedJson(res,403,{success:false,error:"encrypted_request_required",message:"需要已认证的加密请求。"});
+            return;
+          }
+          decryptPayload(body,res.apiEncryptionKey);
+        }
+        if (method === "POST") await relay.enable(serial, sessionToken);
+        if (method === "DELETE") relay.disable(serial);
+        sendProtectedJson(res,200,relay.status(serial));
+      } catch {
+        sendProtectedJson(res,409,{success:false,error:"adb_relay_unavailable",message:"ADB 转发无法开启，请确认设备已连接、身份可验证且具有控制权限。"});
       }
       return;
     }
@@ -308,6 +367,6 @@ export function createRequestHandler() {
   };
 }
 
-export function createApp() {
-  return http.createServer(createRequestHandler());
+export function createApp(options) {
+  return http.createServer(createRequestHandler(options));
 }

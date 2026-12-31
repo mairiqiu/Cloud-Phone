@@ -5,6 +5,7 @@ import { MonitorSmartphone } from "lucide-vue-next";
 
 import { requestConfirm } from "../utils/confirm-dialog.js";
 
+import AdbRelayDialog from "./AdbRelayDialog.vue";
 import AddDeviceModal from "./AddDeviceModal.vue";
 import AppIcon from "./AppIcon.vue";
 import DeviceCard from "./DeviceCard.vue";
@@ -59,6 +60,12 @@ const showAddDeviceModal = ref(false);
 const contextMenu = ref(null);
 const actionFeedback = ref("");
 const reconnecting = ref(new Set());
+const relaySelection = ref(null);
+const relayDevice = computed(() => {
+  const selected = relaySelection.value;
+  if (!selected) return null;
+  return props.devices.find(device => device.serial === selected.serial) ?? { ...selected, connected: false };
+});
 
 const summary = computed(() => summarizeDevices(props.devices));
 
@@ -257,6 +264,8 @@ async function handleDisconnectDevice() {
           :device="device"
           :screenshot-url="screenshotUrl(device.serial)"
           :control="leases[device.serial] ?? null"
+          :can-manage-adb-relay="!readOnly && device.platform === 'android'"
+          @manage-adb-relay="relaySelection = $event"
           :can-reconnect="!readOnly && !!device.reconnectHost && !device.connected"
           :reconnecting="reconnecting.has(device.reconnectHost)"
           @reconnect="handleReconnect"
@@ -274,6 +283,12 @@ async function handleDisconnectDevice() {
       @close="closeContextMenu"
       @view-details="handleViewDeviceDetails"
       @disconnect="handleDisconnectDevice"
+    />
+
+    <AdbRelayDialog
+      v-if="relayDevice && !readOnly"
+      :device="relayDevice"
+      @close="relaySelection = null"
     />
 
     <AddDeviceModal

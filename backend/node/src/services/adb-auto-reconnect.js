@@ -80,7 +80,7 @@ export function probeAdbTls(host, port, timeout = 600, dial = net.createConnecti
     });
   });
 }
-async function identity(adb, serial) {
+export async function readAndroidIdentity(adb, serial) {
   // Shell's Android ID is stable on this device/user; don't expose or save it.
   const { stdout } = await adb(["-s", serial, "shell", "settings", "get", "secure", "android_id"], { timeout: 5000 });
   const id = stdout.trim();
@@ -162,7 +162,7 @@ export function createAdbReconnectManager({
       const match = online.has(serial) ? serial : (await discovered(host)).find((d) => d.port === port && online.has(d.serial))?.serial;
       if (!match) throw new Error("仅允许登记当前已连接的设备。");
       if (!await probe(host, port)) throw new Error("未验证到无线 ADB TLS 端口，未登记。");
-      const fingerprint = await identity(adb, match);
+      const fingerprint = await readAndroidIdentity(adb, match);
       const record = { host, port, fingerprint, enabled: true, allowScan, lastSerial: match, metadata: records.get(host)?.metadata };
       update(host, record);
       runtime.delete(host);
@@ -188,7 +188,7 @@ export function createAdbReconnectManager({
   async function accept(r, serial, port, verifyOnline = true, manual = false) {
     if (!current(r, manual) || (verifyOnline && !(await devices()).has(serial))) return false;
     try {
-      if (await identity(adb, serial) !== r.fingerprint || !current(r, manual)) return false;
+      if (await readAndroidIdentity(adb, serial) !== r.fingerprint || !current(r, manual)) return false;
     } catch (error) {
       emit(r, "identity-error", "设备身份无法验证，本次不会接管。", "warn");
       return false;
@@ -241,7 +241,7 @@ export function createAdbReconnectManager({
           const known = records.get(endpoint.host);
           if (!known && records.size >= MAX_TARGETS) return;
           if (!(await devices()).has(d.serial) || !await probe(endpoint.host, endpoint.port)) return;
-          const fingerprint = await identity(adb, d.serial);
+          const fingerprint = await readAndroidIdentity(adb, d.serial);
           if (known && known.fingerprint !== fingerprint) return;
           const metadata = Object.fromEntries(["displayName","model","manufacturer","product","device","androidVersion","sdkVersion"]
             .filter((key) => typeof d[key] === "string").map((key) => [key, d[key]]));
@@ -350,7 +350,7 @@ export function createAdbReconnectManager({
   }
   function stop() { stopping = true; clearInterval(timer); timer = undefined; }
   load();
-  return { enroll, configure, pauseForSerial, list, tick, start, stop, rememberOnline, reconnect };
+  return { galleryRecords: () => loadError ? [] : [...records.values()], enroll, configure, pauseForSerial, list, tick, start, stop, rememberOnline, reconnect };
 }
 let manager;
 export function getAdbReconnectManager(options) {

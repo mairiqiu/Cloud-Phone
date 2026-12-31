@@ -14,8 +14,7 @@
   .device-files__address-go,
   .device-apps__btn,
   .device-terminal__btn,
-  .device-gallery-menu button,
-  .mobile-bottom-nav__item {
+  .device-gallery-menu button {
     min-height: 2.75rem;
   }
 

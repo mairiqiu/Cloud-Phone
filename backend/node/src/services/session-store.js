@@ -8,6 +8,16 @@ import {
 /** @type {Map<string, { encryptionKey: Buffer, expiresAt: number }>} */
 const sessions = new Map();
 let hydrated = false;
+const revokeListeners = new Set();
+export function onSessionRevoked(listener) {
+  revokeListeners.add(listener);
+  return () => revokeListeners.delete(listener);
+}
+function notifyRevoked(token) {
+  for (const listener of revokeListeners) {
+    try { listener(token); } catch { console.warn("[auth] session revocation listener failed"); }
+  }
+}
 
 function ensureHydrated() {
   if (hydrated) {
@@ -56,6 +66,7 @@ export function getSessionRecord(token) {
 
   if (record.expiresAt <= Date.now()) {
     sessions.delete(token);
+    notifyRevoked(token);
     deletePersistedSession(token);
     return null;
   }
@@ -67,6 +78,7 @@ export function removeSession(token) {
   ensureHydrated();
   if (token) {
     sessions.delete(token);
+    notifyRevoked(token);
     deletePersistedSession(token);
   }
 }
@@ -74,6 +86,7 @@ export function removeSession(token) {
 export function clearAllSessions() {
   ensureHydrated();
   sessions.clear();
+  notifyRevoked(null);
   clearPersistedSessions();
 }
 
@@ -84,6 +97,7 @@ export function clearExpiredSessions() {
   for (const [token, record] of sessions.entries()) {
     if (record.expiresAt <= now) {
       sessions.delete(token);
+      notifyRevoked(token);
       deletePersistedSession(token);
     }
   }

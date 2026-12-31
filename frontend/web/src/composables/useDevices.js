@@ -8,6 +8,7 @@ export function useDevices(
   getScreenshotIntervalSeconds,
   getAuthenticated,
   getGalleryPollingEnabled = () => true,
+  getPreferredSerial = () => "",
 ) {
   const devices = ref([]);
   const initialLoading = ref(false);
@@ -29,7 +30,8 @@ export function useDevices(
     initialLoading.value = !loadedOnce && devices.value.length === 0;
     const request = (async () => {
       try {
-        const result = await requestJson("/api/devices");
+        const preferred = getPreferredSerial();
+        const result = await requestJson("/api/devices" + (preferred ? "?preferred=" + encodeURIComponent(preferred) : ""));
         if (epoch !== generation) return;
         devices.value = result.devices ?? [];
         adbPath.value = result.adbPath ?? "";

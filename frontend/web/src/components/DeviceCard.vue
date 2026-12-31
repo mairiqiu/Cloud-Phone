@@ -13,6 +13,7 @@ import { runScreenshotTask } from "../utils/device-screenshot-queue.js";
 
 const props = defineProps({
   canReconnect: Boolean,
+  canManageAdbRelay: Boolean,
   reconnecting: Boolean,
   device: {
     type: Object,
@@ -29,7 +30,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["open", "contextmenu", "reconnect"]);
+const emit = defineEmits(["open", "contextmenu", "reconnect", "manage-adb-relay"]);
 
 const { t } = useI18n();
 const cardRef = ref(null);
@@ -303,6 +304,13 @@ watch(isInView, (visible) => {
           <dd>{{ stateLabel }}</dd>
         </div>
       </dl>
+      <button
+        v-if="canManageAdbRelay"
+        type="button"
+        class="ghost-button device-card__adb-relay"
+        @click.stop="emit('manage-adb-relay', device)"
+        @keydown.stop
+      >{{ t("adbRelay.title") }}</button>
       <button v-if="canReconnect" type="button" class="device-card__reconnect"
         :disabled="reconnecting" @click.stop="emit('reconnect', device)" @keydown.stop>
         {{ reconnecting ? t("devices.reconnecting") : t("devices.reconnect") }}
@@ -310,3 +318,7 @@ watch(isInView, (visible) => {
     </div>
   </article>
 </template>
+
+<style scoped>
+.device-card__adb-relay { margin-top: 0.4rem; align-self: flex-start; }
+</style>

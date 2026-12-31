@@ -45,11 +45,6 @@
   min-height: 0;
 }
 
-.mobile-sidebar-toggle,
-.mobile-sidebar-backdrop {
-  display: none;
-}
-
 .panel-header {
   display: flex;
   align-items: flex-start;

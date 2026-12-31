@@ -1,4 +1,5 @@
 import { WebSocketServer } from "ws";
+import { adbRelay, isTrustedRelayHttps } from "../services/adb-relay.js";
 
 import {
   handleCastControlWebSocket,
@@ -64,7 +65,7 @@ function acquireCastSlot() {
   };
 }
 
-export function setupDeviceWebSocket(server) {
+export function setupDeviceWebSocket(server, { relay = adbRelay } = {}) {
   const wss = new WebSocketServer({
     noServer: true,
     // H.264 is already compressed; deflate adds CPU and latency on the hot path.
@@ -72,8 +73,26 @@ export function setupDeviceWebSocket(server) {
     maxPayload: WS_MAX_PAYLOAD_BYTES,
   });
 
+  const relayWss = new WebSocketServer({noServer:true, perMessageDeflate:false,maxPayload:65536});
   server.on("upgrade", async (request, socket, head) => {
     const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+    if (requestUrl.pathname === "/api/adb-relay/ws") {
+      const deny = code => { if (!socket.destroyed) socket.end(`HTTP/1.1 ${code} Denied\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
+      try {
+        if (!isTrustedRelayHttps(request) || !isAllowedWsOrigin(request)) return deny(403);
+        const principal = await resolveWebSocketPrincipal(request);
+        if (!principal) return deny(401);
+        if (principal.role !== "admin") return deny(403);
+        const admission = await relay.admit(requestUrl.searchParams.get("serial"),principal.sessionToken);
+        if (admission.code) return deny(admission.code);
+        socket.once("close", admission.release);
+        if (socket.destroyed) return admission.release();
+        try {
+          relayWss.handleUpgrade(request,socket,head,ws=>relay.handle(ws,admission));
+        } catch { admission.release(); socket.destroy(); }
+      } catch { deny(403); }
+      return;
+    }
     const castRoute = parseCastWebSocketPath(requestUrl.pathname);
     const terminalRoute = parseTerminalWebSocketPath(requestUrl.pathname);
 
