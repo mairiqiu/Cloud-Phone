@@ -7,6 +7,11 @@
 两张镜像构建完成后分别进行自动重连测试、前端生产构建，均成功才尝试发布。
 这不是手机真机或公网连接的端到端验收。
 
+由于上游包含一个没有对应 `.gitmodules` 项的 gitlink，工作流从公开 fork
+匿名 fetch 触发时的确切 SHA，关闭子模块递归并核对 detached HEAD，
+不调用会递归检查子模块的 checkout action。若以后将仓库改为私有，
+此匿名 checkout 将有意失败，需要另行设计受限的读取认证。
+
 ## 首次启用
 
 1. 在 fork 的 GitHub Actions 页面启用 GitHub Actions（fork 默认不会运行）。
