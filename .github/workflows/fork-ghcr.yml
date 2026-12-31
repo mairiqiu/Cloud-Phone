@@ -1,0 +1,87 @@
+name: Build fork images (GHCR amd64)
+
+on:
+  push:
+    branches:
+      - feature/remote-device-access
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    # Manual dispatch is intentionally restricted to this feature branch.
+    if: github.ref == 'refs/heads/feature/remote-device-access'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: ghcr-${{ github.sha }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Prepare image names
+        id: images
+        shell: bash
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          tag="sha-${GITHUB_SHA}"
+          echo "backend=ghcr.io/${owner}/cloud-phone-backend:${tag}" >> "$GITHUB_OUTPUT"
+          echo "frontend=ghcr.io/${owner}/cloud-phone-frontend:${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Build backend and frontend
+        shell: bash
+        env:
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
+          FRONTEND_IMAGE: ${{ steps.images.outputs.frontend }}
+        run: |
+          source_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=${source_url}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --file docker-cloud-phone/docker/backend.Dockerfile \
+            --tag "$BACKEND_IMAGE" .
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=${source_url}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --file docker-cloud-phone/docker/frontend.Dockerfile \
+            --tag "$FRONTEND_IMAGE" .
+
+      - name: Test both images before publication
+        shell: bash
+        env:
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
+          FRONTEND_IMAGE: ${{ steps.images.outputs.frontend }}
+        run: |
+          for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
+            test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = 'linux/amd64'
+            test "$(docker image inspect --format '{{.Config.User}}' "$image")" = '10001'
+          done
+          docker run --rm --network none "$BACKEND_IMAGE" \
+            node --test backend/node/test/adb-auto-reconnect.test.js
+          docker run --rm --network none "$FRONTEND_IMAGE" \
+            npm --prefix frontend/web run build
+
+      - name: Publish commit-tagged images to GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
+          FRONTEND_IMAGE: ${{ steps.images.outputs.frontend }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          docker push "$BACKEND_IMAGE"
+          docker push "$FRONTEND_IMAGE"
+          {
+            echo '### GHCR images (linux/amd64)'
+            echo "- \`$BACKEND_IMAGE\`"
+            echo "- \`$FRONTEND_IMAGE\`"
+            echo 'Use the two matching commit tags; pin the manifest digests for immutable deployment.'
+          } >> "$GITHUB_STEP_SUMMARY"
