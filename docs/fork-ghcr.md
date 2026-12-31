@@ -4,7 +4,7 @@
 [.github/workflows/fork-ghcr.yml](../.github/workflows/fork-ghcr.yml)
 在 `feature/remote-device-access` 分支 push 时构建两份原有 Dockerfile，
 原生 Linux amd64，不需要 QEMU、GPU、Docker Hub 登录或额外 Secret。
-两张镜像构建完成后分别进行自动重连测试、前端生产构建，均成功才尝试发布。
+两张镜像构建完成后分别进行自动重连及远程 MCP 测试、前端生产构建，均成功才尝试发布。
 这不是手机真机或公网连接的端到端验收。
 
 由于上游包含一个没有对应 `.gitmodules` 项的 gitlink，工作流从公开 fork
@@ -18,7 +18,13 @@
 2. 推送该 feature 分支。工作流使用 GitHub 自动授予的 `GITHUB_TOKEN`，
    只申请 `contents: read` 和 `packages: write`。
 3. 在 Actions 中确认同一运行的前、后端镜像均推送成功。
+   每张镜像最多尝试发布三次（15 秒、30 秒退避），并通过 GHCR
+   读取 tag 的 manifest，校对其中 Linux amd64 的 config digest 与本地测试镜像的
+   ID 一致，核对本地 source/revision 标签，公布已核验的 manifest digest。
    若仅有一个成功，不能混用不同提交的镜像。重跑失败的 job。
+   若持续出现 `denied`，先检查软件包的 Package settings → Manage Actions access
+   是否包含当前 fork 且具有写入或管理员权限。镜像关联仓库和 Actions 访问授权是
+   不同设置；不要因临时失败直接删除软件包或改用权限更大的长期凭据。
 4. workflow_dispatch 只允许 feature 分支；GitHub 要求工作流存在于默认分支
    才能进行手动触发，因此仅在 feature 分支添加文件时，应使用 push 或重新运行。
    无需为手动按钮提前合并主分支。

@@ -75,7 +75,7 @@ jobs:
             test "$(docker image inspect --format '{{.Config.User}}' "$image")" = '10001'
           done
           docker run --rm --network none "$BACKEND_IMAGE" \
-            node --test backend/node/test/adb-auto-reconnect.test.js
+            node --test backend/node/test/adb-auto-reconnect.test.js backend/node/test/mcp.test.js
           docker run --rm --network none "$FRONTEND_IMAGE" \
             npm --prefix frontend/web run build
 
@@ -88,11 +88,53 @@ jobs:
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io >/dev/null' EXIT
-          docker push "$BACKEND_IMAGE"
-          docker push "$FRONTEND_IMAGE"
+          verify_remote() {
+            local image="$1" expected_id="$2" repository metadata digest manifest child
+            repository="${image%:*}"
+            # Resolve the tag through the registry (not local image storage).
+            metadata="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$image")" || return 1
+            digest="$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$metadata")" || return 1
+            manifest="$(docker buildx imagetools inspect --raw "$repository@$digest")" || return 1
+            # A platform index may wrap the single AMD64 image. Select only the
+            # Linux AMD64 descriptor, never an attestation/unknown platform.
+            if jq -e 'has("manifests")' <<< "$manifest" >/dev/null; then
+              child="$(jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")] | select(length == 1) | .[0].digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$manifest")" || return 1
+              manifest="$(docker buildx imagetools inspect --raw "$repository@$child")" || return 1
+            fi
+            # Docker image ID is the config blob digest; exact equality pins
+            # the local tested configuration (including labels and layer IDs).
+            if ! jq -e --arg id "$expected_id" '.config.digest == $id and (.layers | length > 0)' <<< "$manifest" >/dev/null; then
+              echo "Registry manifest differs from tested image: $image" >&2
+              return 1
+            fi
+            printf '%s\n' "$digest"
+          }
+
+          publish_and_verify() {
+            local image="$1" id attempt digest
+            id="$(docker image inspect --format '{{.Id}}' "$image")" || return 1
+            [[ "$id" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+            [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")" == "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" ]] || return 1
+            [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" == "$GITHUB_SHA" ]] || return 1
+            for attempt in 1 2 3; do
+              echo "Publish $image (attempt $attempt/3)" >&2
+              if docker push "$image" >&2 && digest="$(verify_remote "$image" "$id")"; then
+                printf '%s\n' "$digest"
+                return 0
+              fi
+              echo "Publish or registry verification failed for $image" >&2
+              if [ "$attempt" -lt 3 ]; then
+                sleep "$((15 * attempt))"
+              fi
+            done
+            return 1
+          }
+
+          backend_digest="$(publish_and_verify "$BACKEND_IMAGE")"
+          frontend_digest="$(publish_and_verify "$FRONTEND_IMAGE")"
           {
-            echo '### GHCR images (linux/amd64)'
-            echo "- \`$BACKEND_IMAGE\`"
-            echo "- \`$FRONTEND_IMAGE\`"
-            echo 'Use the two matching commit tags; pin the manifest digests for immutable deployment.'
+            echo '### Verified GHCR images (linux/amd64)'
+            echo "- \`$BACKEND_IMAGE\` → \`${BACKEND_IMAGE%:*}@$backend_digest\`"
+            echo "- \`$FRONTEND_IMAGE\` → \`${FRONTEND_IMAGE%:*}@$frontend_digest\`"
+            echo 'Use the two matching commit tags or the verified manifest digests for immutable deployment.'
           } >> "$GITHUB_STEP_SUMMARY"

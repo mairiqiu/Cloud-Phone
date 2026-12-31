@@ -24,11 +24,12 @@ const tabs = computed(() => {
     { id: "devices", label: t("sidebar.devices"), icon: "devices" },
     { id: "group-control", label: t("sidebar.groupControl"), icon: "group-control" },
     { id: "logs", label: t("sidebar.logs"), icon: "logs" },
+    { id: "mcp", label: "MCP", icon: "settings" },
     { id: "settings", label: t("sidebar.settings"), icon: "settings" },
   ];
 
   // 与侧边栏一致：只读分享访问下不摆「群控」入口
-  return props.readOnly ? items.filter((tab) => tab.id !== "group-control") : items;
+  return props.readOnly ? items.filter((tab) => tab.id !== "group-control" && tab.id !== "mcp") : items;
 });
 </script>
 

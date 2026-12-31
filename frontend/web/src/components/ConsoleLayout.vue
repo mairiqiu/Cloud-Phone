@@ -7,6 +7,7 @@ import DevicesPanel from "./DevicesPanel.vue";
 import GroupControlPanel from "./GroupControlPanel.vue";
 import LogsPanel from "./LogsPanel.vue";
 import MobileBottomNav from "./MobileBottomNav.vue";
+import McpPanel from "./McpPanel.vue";
 import SettingsPanel from "./SettingsPanel.vue";
 import { useMobileLayout } from "../composables/useMobileLayout.js";
 import { logInfo } from "../utils/app-event-logger.js";
@@ -62,7 +63,7 @@ const { isMobileLayout } = useMobileLayout();
 // viewer 不能做批量控制（全是往设备发写指令）；浏览器缓存里可能还留着上次的
 // 分组 Tab，这里直接落回设备画廊，避免打开一个点不动的页面。
 const effectiveTab = computed(() =>
-  props.readOnly && activeTab.value === "group-control" ? "devices" : activeTab.value,
+  props.readOnly && ["group-control", "mcp"].includes(activeTab.value) ? "devices" : activeTab.value,
 );
 
 const workspaceDevice = computed(() => {
@@ -173,6 +174,7 @@ function handleTabChange(tabId) {
         @refresh="emit('refresh-devices')"
       />
       <LogsPanel v-else-if="effectiveTab === 'logs'" :read-only="readOnly" />
+      <McpPanel v-else-if="effectiveTab === 'mcp' && !readOnly" :devices="devices" />
       <SettingsPanel
         v-else-if="effectiveTab === 'settings'"
         :settings-form="settingsForm"

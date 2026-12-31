@@ -6,6 +6,7 @@ import { resolveDevicePlatform } from "./services/device-platform-registry.js";
 import { captureHarmonyScreenshot } from "./services/harmony-device.js";
 import { captureIosScreenshot } from "./services/ios/ios-device.js";
 import { listAllDevices } from "./services/device-list-service.js";
+import { handleMcpRequest, handleMcpAdminRoute } from "./routes/mcp-routes.js";
 import { handleAuthRoute } from "./routes/auth-routes.js";
 import { handleShareRoute } from "./routes/share-routes.js";
 import { handleDeviceCastRoute } from "./routes/device-cast-routes.js";
@@ -68,7 +69,7 @@ const VIEWER_ALLOWED_WRITE = [
 ];
 
 function isViewerAllowed(pathname, method) {
-  if (pathname.startsWith("/api/share") || pathname.startsWith("/api/auth")) {
+  if (pathname.startsWith("/api/share") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/mcp-admin")) {
     return false;
   }
 
@@ -104,6 +105,11 @@ export function createRequestHandler() {
     const sessionToken = getSessionTokenFromCookies(cookies);
 
     applyCors(req, res);
+
+    if (pathname === "/api/mcp") {
+      await handleMcpRequest(req, res);
+      return;
+    }
 
     // Reject on the declared length before any handler buffers the body.
     if (rejectOversizedRequest(req, res, pathname)) {
@@ -188,6 +194,10 @@ export function createRequestHandler() {
         role: accessRole,
         readOnly: accessRole === "viewer",
       });
+      return;
+    }
+
+    if (pathname.startsWith("/api/mcp-admin") && await handleMcpAdminRoute(req, res, method, pathname)) {
       return;
     }
 
