@@ -8,6 +8,8 @@ import { getHostNetworkSummary } from "./utils/host-networks.js";
 import { startMdnsService } from "./services/mdns-service.js";
 import { setupDeviceWebSocket } from "./ws/device-websocket-server.js";
 import { startControlLeaseSweeper } from "./services/device-control-lease.js";
+import { getAdbReconnectManager } from "./services/adb-auto-reconnect.js";
+import { appendStoredLog } from "./services/local-persistence-logs.js";
 
 const { host, backendPort } = serverConfig;
 
@@ -26,6 +28,10 @@ server.requestTimeout = 120_000;
 server.headersTimeout = 30_000;
 server.keepAliveTimeout = 5_000;
 let stopMdns = async () => {};
+const adbReconnect = getAdbReconnectManager({ log(entry) {
+  console.log("[adb-reconnect]", JSON.stringify(entry));
+  try { appendStoredLog(entry); } catch (error) { console.error("[adb-reconnect] 日志持久化失败。", error.code); }
+} });
 
 process.on("unhandledRejection", (reason) => {
   console.error("[backend] unhandledRejection:", reason);
@@ -61,11 +67,13 @@ server.listen(backendPort, host, () => {
     version: APP_VERSION,
     lanIpv4Addresses: getHostNetworkSummary(host).lanIpv4Addresses,
   });
+  adbReconnect.start();
   console.log("Start frontend: cd frontend/web && npm run dev");
 });
 
 async function shutdown(signal) {
   console.log(`[backend] received ${signal}, shutting down...`);
+  adbReconnect.stop();
   await stopMdns();
   server.close(() => {
     process.exit(0);

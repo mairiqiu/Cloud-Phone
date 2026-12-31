@@ -1,0 +1,24 @@
+# Example only: locally managed Cloudflare Tunnel.
+# Replace placeholders. Do not commit the generated config or credentials.
+# For a remotely managed Tunnel use the dashboard's route settings instead.
+tunnel: "<TUNNEL_UUID>"
+credentials-file: /etc/cloudflared/tunnel-credentials.json
+
+ingress:
+  - hostname: phone.example.com
+    # Must match your actual FRONTEND_PORT. Never point at the backend API port.
+    service: https://127.0.0.1:5173
+    originRequest:
+      # The stock frontend certificate includes localhost and IP 127.0.0.1.
+      originServerName: "127.0.0.1"
+      caPool: /etc/cloudflared/cloud-phone-origin-ca.pem
+      noTLSVerify: false
+      matchSNItoHost: false
+      http2Origin: false
+      access:
+        required: true
+        teamName: "<ACCESS_TEAM_NAME>"
+        audTag:
+          - "<ACCESS_APPLICATION_AUDIENCE_TAG>"
+  # Preserve other authorized routes if merging into an existing config.
+  - service: http_status:404

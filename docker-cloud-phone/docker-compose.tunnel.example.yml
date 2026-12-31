@@ -1,0 +1,21 @@
+# Linux host network only. Optional overlay; do not include this automatically.
+# See ../docs/remote-access-cloudflare.md before use.
+# The connector must run on the same host (or use host networking).
+services:
+  backend:
+    environment:
+      HOST: "127.0.0.1"
+      CORS_ALLOW_ORIGINS: "${CORS_ALLOW_ORIGINS:?Set exact allowed HTTPS origins in the Compose env file}"
+  frontend:
+    environment:
+      # Use 0.0.0.0 only when retaining intentional trusted-LAN access.
+      HOST: "${CLOUD_PHONE_FRONTEND_HOST:-127.0.0.1}"
+      FRONTEND_HTTPS: "1"
+    volumes:
+      # Use a dedicated absolute host path outside the repository/build context.
+      # Create it with mode 0700 and owner 10001:10001 before starting.
+      - type: bind
+        source: "${CLOUD_PHONE_FRONTEND_TLS_DIR:?Set a dedicated absolute path outside the repository}"
+        target: /app/frontend/web/.tls
+        bind:
+          create_host_path: false

@@ -1,3 +1,4 @@
+import { getAdbReconnectManager } from "../services/adb-auto-reconnect.js";
 import { APP_VERSION } from "../config/version.js";
 import {
   connectDeviceByHost,
@@ -8,6 +9,40 @@ import {
 import { readProtectedJsonBody, sendProtectedJson } from "../utils/protected-http.js";
 
 export async function handleDeviceConnectRoute(req, res, method, pathname) {
+  if (method === "POST" && pathname === "/api/devices/auto-reconnect") {
+    try {
+      const body = await readProtectedJsonBody(req, res);
+      const manager = getAdbReconnectManager();
+      const action = body.action;
+      let result;
+      if (action === "status") result = manager.list();
+      else if (action === "enable") result = await manager.enroll({
+        host: body.host, port: body.port, confirmPaired: body.confirmPaired, allowScan: body.allowScan,
+      });
+      else result = manager.configure(body.host, action);
+      sendProtectedJson(res, 200, { success: true, version: APP_VERSION, result });
+    } catch (error) {
+      sendProtectedJson(res, 400, {
+        success: false, version: APP_VERSION, error: "auto_reconnect_failed",
+        message: error instanceof Error ? error.message : "自动重连操作失败。",
+      });
+    }
+    return true;
+  }
+
+  // A normal disconnect is an explicit stop request, not a transient outage.
+  // Pause before the established device DELETE route handles the disconnect.
+  const disconnected = method === "DELETE" && /^\/api\/devices\/([^/]+)$/.exec(pathname);
+  if (disconnected) {
+    try {
+      getAdbReconnectManager().pauseForSerial(decodeURIComponent(disconnected[1]));
+    } catch (error) {
+      sendProtectedJson(res, 500, { success: false, version: APP_VERSION,
+        error: "auto_reconnect_pause_failed", message: "未能暂停自动重连，未执行断开。" });
+      return true;
+    }
+  }
+
   if (method === "POST" && pathname === "/api/devices/connect") {
     try {
       const body = await readProtectedJsonBody(req, res);

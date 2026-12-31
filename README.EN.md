@@ -23,6 +23,16 @@ Current version: **v1.29.1** · Node backend + Vue 3 web + Android app · Androi
 
 ---
 
+## Remote physical-device access (fork additions)
+
+- [Wireless ADB auto-reconnect](docs/adb-auto-reconnect.md): opt in an already paired, online Android device. Try mDNS first; targeted high-port discovery is **off by default**.
+- [Cloudflare Tunnel / Tailscale / WARP setup](docs/remote-access-cloudflare.md): persisted HTTPS origin certificates, Access, CORS and WebSocket settings. Prefer private networking for sustained casting; no public hostname is created automatically.
+- [Native remote ADB, scrcpy / QtScrcpy, optional MCP](docs/remote-adb.md): reuse the existing paired ADB server via authenticated SSH loopback forwarding; MCP observation is read-only by default and device-allowlisted.
+
+The additions do not repair phone-side ROM/mDNS, pair new devices automatically, or expose a public ADB socket. Real-phone reboot, public hostname access and Windows QtScrcpy still require acceptance testing. The upstream version number is unchanged.
+
+---
+
 ## Table of contents
 
 - [Links](#links)

@@ -23,6 +23,16 @@
 
 ---
 
+## 远程真机访问（本分支新增）
+
+- [无线 ADB 自动重连](docs/adb-auto-reconnect.md)：已配对且在线的 Android 手机可显式登记；动态端口优先 mDNS，指定设备高端口发现**默认关闭**。
+- [Cloudflare Tunnel / Tailscale / WARP 访问指南](docs/remote-access-cloudflare.md)：HTTPS 源站证书持久化、Access 与 CORS/WebSocket 配置；长期投屏优先私网，不自动发布域名。
+- [远程原生 ADB、scrcpy / QtScrcpy、可选 MCP](docs/remote-adb.md)：复用后端已配对的 ADB server，经认证 SSH 回环转发；MCP 默认只有白名单设备的观察工具。
+
+这些功能不修改手机 ROM、不重新配对、不开放公网 ADB；真实手机重启、外网域名和 Windows QtScrcpy 需按指南验收，当前版本未因此变更。
+
+---
+
 ## 目录
 
 - [相关链接](#相关链接)

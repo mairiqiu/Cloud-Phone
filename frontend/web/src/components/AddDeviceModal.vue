@@ -4,6 +4,8 @@ import QRCode from "qrcode";
 import { useI18n } from "vue-i18n";
 
 import "../assets/add-device-modal.css";
+import UiButton from "./ui/UiButton.vue";
+import AddDeviceAutoReconnectPanel from "./add-device/AddDeviceAutoReconnectPanel.vue";
 import AddDeviceApplePanel from "./AddDeviceApplePanel.vue";
 import AddDeviceAndroidDirectPanel from "./AddDeviceAndroidDirectPanel.vue";
 import AddDeviceModalHeader from "./add-device/AddDeviceModalHeader.vue";
@@ -23,7 +25,7 @@ const props = defineProps({
 
 const emit = defineEmits(["close"]);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const step = ref("platforms"); // platforms | android-usb | android-pair-code | android-qr | android-direct | harmony-usb | apple-connect
 const baselineSerials = ref(new Set());
@@ -219,7 +221,18 @@ const ENTER_STEP = {
     >
       <AddDeviceModalHeader :step="step" @close="emit('close')" />
 
-      <AddDevicePlatformStep v-if="step === 'platforms'" @select="handlePlatformSelect" />
+      <template v-if="step === 'platforms'">
+        <AddDevicePlatformStep @select="handlePlatformSelect" />
+        <UiButton block variant="secondary" @click="step = 'auto-reconnect'">
+          {{ String(locale).toLowerCase().startsWith("zh") ? "无线 ADB 自动重连" : "Wireless ADB auto-reconnect" }}
+        </UiButton>
+      </template>
+
+      <AddDeviceAutoReconnectPanel
+        v-else-if="step === 'auto-reconnect'"
+        :devices="currentDevices"
+        @back="backToPlatforms"
+      />
 
       <AddDeviceApplePanel
         v-else-if="step === 'apple-connect'"
