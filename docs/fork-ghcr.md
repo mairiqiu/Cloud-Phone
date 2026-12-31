@@ -19,8 +19,10 @@
    只申请 `contents: read` 和 `packages: write`。
 3. 在 Actions 中确认同一运行的前、后端镜像均推送成功。
    每张镜像最多尝试发布三次（15 秒、30 秒退避），并通过 GHCR
-   读取 tag 的 manifest，校对其中 Linux amd64 的 config digest 与本地测试镜像的
-   ID 一致，核对本地 source/revision 标签，公布已核验的 manifest digest。
+   读取 tag 的 manifest（若为索引则选取 linux/amd64 子 manifest），核对远端
+   config 的有序 rootfs.diff_ids 与本地测试镜像的 RootFS.Layers，并比较架构、
+   系统、用户、source/revision 标签和关键启动配置，公布已核验的 manifest digest。
+   Docker containerd 镜像存储可能返回 manifest/index ID，因此不把本地 ID 当作 config digest。
    若仅有一个成功，不能混用不同提交的镜像。重跑失败的 job。
    若持续出现 `denied`，先检查软件包的 Package settings → Manage Actions access
    是否包含当前 fork 且具有写入或管理员权限。镜像关联仓库和 Actions 访问授权是

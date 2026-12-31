@@ -89,11 +89,12 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io >/dev/null' EXIT
           verify_remote() {
-            local image="$1" expected_id="$2" repository metadata digest manifest child
+            local image="$1" local_image="$2" repository metadata digest manifest child remote_config
             repository="${image%:*}"
             # Resolve the tag through the registry (not local image storage).
             metadata="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$image")" || return 1
             digest="$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$metadata")" || return 1
+            child="$digest"
             manifest="$(docker buildx imagetools inspect --raw "$repository@$digest")" || return 1
             # A platform index may wrap the single AMD64 image. Select only the
             # Linux AMD64 descriptor, never an attestation/unknown platform.
@@ -101,24 +102,52 @@ jobs:
               child="$(jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")] | select(length == 1) | .[0].digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$manifest")" || return 1
               manifest="$(docker buildx imagetools inspect --raw "$repository@$child")" || return 1
             fi
-            # Docker image ID is the config blob digest; exact equality pins
-            # the local tested configuration (including labels and layer IDs).
-            if ! jq -e --arg id "$expected_id" '.config.digest == $id and (.layers | length > 0)' <<< "$manifest" >/dev/null; then
-              echo "Registry manifest differs from tested image: $image" >&2
+            # A containerd-backed image store may report a manifest or index
+            # ID rather than the config digest. Compare the actual Linux AMD64
+            # config and its ordered uncompressed layer digests instead.
+            if ! jq -e '
+              (.config.digest | type == "string" and test("^sha256:[0-9a-f]{64}$"))
+              and (.layers | type == "array" and length > 0)
+            ' <<< "$manifest" >/dev/null; then
+              echo "Invalid registry image manifest: $image" >&2
+              return 1
+            fi
+            remote_config="$(docker buildx imagetools inspect --format '{{json .Image}}' "$repository@$child")" || return 1
+            if ! jq -en --argjson localImage "$local_image" --argjson remoteImage "$remote_config" \
+                --argjson manifest "$manifest" --arg source "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --arg revision "$GITHUB_SHA" '
+              ($localImage.RootFS.Layers | type == "array" and length > 0)
+              and ($remoteImage.rootfs.type == "layers")
+              and ($remoteImage.rootfs.diff_ids == $localImage.RootFS.Layers)
+              and (($manifest.layers | length) == ($localImage.RootFS.Layers | length))
+              and ($remoteImage.os == "linux" and $remoteImage.os == $localImage.Os)
+              and ($remoteImage.architecture == "amd64" and $remoteImage.architecture == $localImage.Architecture)
+              and ($remoteImage.config.User == "10001" and $remoteImage.config.User == $localImage.Config.User)
+              and ($remoteImage.config.Labels["org.opencontainers.image.source"] == $source)
+              and ($remoteImage.config.Labels["org.opencontainers.image.revision"] == $revision)
+              and (($remoteImage.config.Labels // {}) == ($localImage.Config.Labels // {}))
+              and (($remoteImage.config.Env // []) == ($localImage.Config.Env // []))
+              and (($remoteImage.config.Cmd // []) == ($localImage.Config.Cmd // []))
+              and (($remoteImage.config.Entrypoint // []) == ($localImage.Config.Entrypoint // []))
+              and (($remoteImage.config.WorkingDir // "") == ($localImage.Config.WorkingDir // ""))
+            ' >/dev/null; then
+              echo "Registry configuration or layers differ from tested image: $image" >&2
               return 1
             fi
             printf '%s\n' "$digest"
           }
 
           publish_and_verify() {
-            local image="$1" id attempt digest
-            id="$(docker image inspect --format '{{.Id}}' "$image")" || return 1
-            [[ "$id" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
-            [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")" == "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" ]] || return 1
-            [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" == "$GITHUB_SHA" ]] || return 1
+            local image="$1" local_image attempt digest
+            local_image="$(docker image inspect --format '{{json .}}' "$image")" || return 1
+            jq -e --arg source "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --arg revision "$GITHUB_SHA" '
+              .Os == "linux" and .Architecture == "amd64" and .Config.User == "10001"
+              and .Config.Labels["org.opencontainers.image.source"] == $source
+              and .Config.Labels["org.opencontainers.image.revision"] == $revision
+              and (.RootFS.Layers | type == "array" and length > 0)
+            ' <<< "$local_image" >/dev/null || return 1
             for attempt in 1 2 3; do
               echo "Publish $image (attempt $attempt/3)" >&2
-              if docker push "$image" >&2 && digest="$(verify_remote "$image" "$id")"; then
+              if docker push "$image" >&2 && digest="$(verify_remote "$image" "$local_image")"; then
                 printf '%s\n' "$digest"
                 return 0
               fi
