@@ -15,7 +15,7 @@ import PanelAlert from "./ui/PanelAlert.vue";
 import SkeletonCard from "./ui/SkeletonCard.vue";
 import { useAppFeedback } from "../composables/useAppFeedback.js";
 import { POLL_INTERVAL_MS, useControlLeaseRegistry } from "../composables/useDeviceControl.js";
-import { getErrorMessage } from "../utils/api.js";
+import { getErrorMessage, requestJson } from "../utils/api.js";
 import { disconnectWirelessDevice } from "../utils/devices-api.js";
 import { formatRefreshTime, summarizeDevices } from "../utils/device-format.js";
 import { logInfo } from "../utils/app-event-logger.js";
@@ -58,6 +58,7 @@ const feedback = useAppFeedback();
 const showAddDeviceModal = ref(false);
 const contextMenu = ref(null);
 const actionFeedback = ref("");
+const reconnecting = ref(new Set());
 
 const summary = computed(() => summarizeDevices(props.devices));
 
@@ -67,7 +68,7 @@ const { leases, refreshSerials } = useControlLeaseRegistry();
 let controlPollTimer = null;
 
 function pollControlLeases() {
-  void refreshSerials(props.devices.map((device) => device.serial));
+  void refreshSerials(props.devices.filter(device => device.connected).map((device) => device.serial));
 }
 
 onMounted(() => {
@@ -83,7 +84,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => props.devices.map((device) => device.serial).join(","),
+  () => props.devices.filter(device => device.connected).map((device) => device.serial).join(","),
   () => pollControlLeases(),
 );
 const refreshLabel = computed(() => formatRefreshTime(props.lastRefreshedAt));
@@ -135,6 +136,22 @@ function handleViewDeviceDetails() {
 function handleRefreshDevices() {
   logInfo("device", "devices.refresh", "刷新设备列表");
   emit("refresh");
+}
+
+async function handleReconnect(device) {
+  const host = device?.reconnectHost;
+  if (props.readOnly || !host || reconnecting.value.has(host)) return;
+  reconnecting.value = new Set([...reconnecting.value, host]);
+  actionFeedback.value = "";
+  try {
+    await requestJson("/api/devices/auto-reconnect", { method: "POST", body: { action: "reconnect", host } });
+    actionFeedback.value = t("devices.reconnectSuccess");
+  } catch (error) {
+    actionFeedback.value = getErrorMessage(error, t("devices.reconnectFailed"));
+  } finally {
+    reconnecting.value = new Set([...reconnecting.value].filter(h => h !== host));
+    handleRefreshDevices();
+  }
 }
 
 async function handleDisconnectDevice() {
@@ -236,10 +253,13 @@ async function handleDisconnectDevice() {
       <div class="device-gallery">
         <DeviceCard
           v-for="device in devices"
-          :key="device.serial"
+          :key="device.galleryKey || device.serial"
           :device="device"
           :screenshot-url="screenshotUrl(device.serial)"
           :control="leases[device.serial] ?? null"
+          :can-reconnect="!readOnly && !!device.reconnectHost && !device.connected"
+          :reconnecting="reconnecting.has(device.reconnectHost)"
+          @reconnect="handleReconnect"
           @open="emit('open-device', $event)"
           @contextmenu="openContextMenu"
         />

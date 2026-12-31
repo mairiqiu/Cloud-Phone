@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue";
 import { useI18n } from "vue-i18n";
 
 import AppIcon from "./AppIcon.vue";
@@ -12,6 +12,8 @@ import { fetchEncryptedBinary } from "../utils/api.js";
 import { runScreenshotTask } from "../utils/device-screenshot-queue.js";
 
 const props = defineProps({
+  canReconnect: Boolean,
+  reconnecting: Boolean,
   device: {
     type: Object,
     required: true,
@@ -27,14 +29,14 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["open", "contextmenu"]);
+const emit = defineEmits(["open", "contextmenu", "reconnect"]);
 
 const { t } = useI18n();
 const cardRef = ref(null);
 const isInView = ref(false);
 
 function handleOpen() {
-  emit("open", props.device);
+  if (props.device.connected || !props.device.reconnectHost) emit("open", props.device);
 }
 
 function handleContextMenu(event) {
@@ -70,6 +72,7 @@ function handleScreenshotError() {
 let screenshotObjectUrl = "";
 let screenshotRequestId = 0;
 let visibilityObserver = null;
+let screenshotLoading = false;
 
 const manufacturerLine = computed(() => formatManufacturerLine(props.device));
 const androidLine = computed(() => formatAndroidVersion(props.device));
@@ -113,12 +116,14 @@ function revokeScreenshotObjectUrl() {
 }
 
 async function preloadScreenshot(url) {
+  if (screenshotLoading) return;
   const requestId = ++screenshotRequestId;
 
   if (!url || !props.device.connected || !isInView.value) {
     return;
   }
 
+  screenshotLoading = true;
   screenshotFailed.value = false;
 
   try {
@@ -130,13 +135,24 @@ async function preloadScreenshot(url) {
       return;
     }
 
-    revokeScreenshotObjectUrl();
-    screenshotObjectUrl = URL.createObjectURL(blob);
-    displaySrc.value = screenshotObjectUrl;
+    const nextUrl = URL.createObjectURL(blob);
+    try {
+      const image = new Image();
+      image.src = nextUrl;
+      await image.decode();
+      if (requestId !== screenshotRequestId) { URL.revokeObjectURL(nextUrl); return; }
+    } catch (error) { URL.revokeObjectURL(nextUrl); throw error; }
+    const previousUrl = screenshotObjectUrl;
+    screenshotObjectUrl = nextUrl;
+    displaySrc.value = nextUrl;
+    await nextTick();
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
   } catch {
     if (requestId === screenshotRequestId && !displaySrc.value) {
       screenshotFailed.value = true;
     }
+  } finally {
+    screenshotLoading = false;
   }
 }
 
@@ -287,6 +303,10 @@ watch(isInView, (visible) => {
           <dd>{{ stateLabel }}</dd>
         </div>
       </dl>
+      <button v-if="canReconnect" type="button" class="device-card__reconnect"
+        :disabled="reconnecting" @click.stop="emit('reconnect', device)" @keydown.stop>
+        {{ reconnecting ? t("devices.reconnecting") : t("devices.reconnect") }}
+      </button>
     </div>
   </article>
 </template>

@@ -1,6 +1,10 @@
 export default {
   devices: {
     eyebrow: "Devices",
+    reconnect: "Reconnect",
+    reconnecting: "Reconnecting…",
+    reconnectSuccess: "Device reconnected.",
+    reconnectFailed: "Reconnection failed.",
     title: "Device gallery",
     desc: "ADB devices: model, IP, OS version, serial, and live screenshots.",
     addDevice: "Add device",

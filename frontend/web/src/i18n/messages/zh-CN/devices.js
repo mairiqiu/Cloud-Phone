@@ -1,6 +1,10 @@
 export default {
   devices: {
     eyebrow: "设备",
+    reconnect: "重连",
+    reconnecting: "正在重连…",
+    reconnectSuccess: "设备已重连。",
+    reconnectFailed: "设备重连失败。",
     title: "设备画廊",
     desc: "",
     addDevice: "添加设备",

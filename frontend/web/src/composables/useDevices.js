@@ -17,29 +17,38 @@ export function useDevices(
   const adbPath = ref("");
   let deviceTimer = null;
   let screenshotTimer = null;
+  let generation = 0;
+  let inFlight = null;
+  let loadedOnce = false;
 
   const sortedDevices = computed(() => sortDevices(devices.value));
 
-  async function refreshDevices({ showInitialLoading = false } = {}) {
-    const isFirstLoad = devices.value.length === 0;
-
-    if (showInitialLoading || isFirstLoad) {
-      initialLoading.value = true;
-    }
-
-    try {
-      const result = await requestJson("/api/devices");
-      devices.value = result.devices ?? [];
-      adbPath.value = result.adbPath ?? "";
-      lastRefreshedAt.value = new Date().toISOString();
-      error.value = "";
-    } catch (requestError) {
-      if (devices.value.length === 0 && !isSessionExpiredError(requestError)) {
-        error.value = getErrorMessage(requestError, "设备列表加载失败。");
+  function refreshDevices() {
+    if (inFlight) return inFlight;
+    const epoch = generation;
+    initialLoading.value = !loadedOnce && devices.value.length === 0;
+    const request = (async () => {
+      try {
+        const result = await requestJson("/api/devices");
+        if (epoch !== generation) return;
+        devices.value = result.devices ?? [];
+        adbPath.value = result.adbPath ?? "";
+        lastRefreshedAt.value = new Date().toISOString();
+        error.value = "";
+      } catch (requestError) {
+        if (epoch === generation && devices.value.length === 0 && !isSessionExpiredError(requestError)) {
+          error.value = getErrorMessage(requestError, "设备列表加载失败。");
+        }
+      } finally {
+        if (epoch === generation) {
+          loadedOnce = true;
+          initialLoading.value = false;
+        }
       }
-    } finally {
-      initialLoading.value = false;
-    }
+    })();
+    inFlight = request;
+    void request.finally(() => { if (inFlight === request) inFlight = null; });
+    return request;
   }
 
   function refreshScreenshots() {
@@ -47,7 +56,7 @@ export function useDevices(
   }
 
   async function refresh() {
-    await refreshDevices({ showInitialLoading: devices.value.length === 0 });
+    await refreshDevices();
     refreshScreenshots();
   }
 
@@ -56,7 +65,7 @@ export function useDevices(
   }
 
   function start() {
-    stop();
+    stopTimers();
 
     if (!getAuthenticated()) {
       return;
@@ -65,7 +74,7 @@ export function useDevices(
     const deviceIntervalMs = getDeviceIntervalSeconds() * 1000;
     const screenshotIntervalMs = getScreenshotIntervalSeconds() * 1000;
 
-    refreshDevices({ showInitialLoading: true });
+    refreshDevices();
     refreshScreenshots();
 
     deviceTimer = window.setInterval(() => {
@@ -85,7 +94,7 @@ export function useDevices(
     }, screenshotIntervalMs);
   }
 
-  function stop() {
+  function stopTimers() {
     if (deviceTimer) {
       window.clearInterval(deviceTimer);
       deviceTimer = null;
@@ -96,6 +105,13 @@ export function useDevices(
       screenshotTimer = null;
     }
 
+  }
+
+  function stop() {
+    stopTimers();
+    generation += 1;
+    inFlight = null;
+    loadedOnce = false;
     devices.value = [];
     lastRefreshedAt.value = null;
     adbPath.value = "";

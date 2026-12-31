@@ -142,7 +142,7 @@ export function createAdbReconnectManager({
     if (loadError) throw new Error("自动重连登记文件异常；未覆盖原文件。");
     return [...records.values()].map((r) => ({ ...view(r), runtime: runtime.get(r.host) ?? null }));
   }
-  function current(r) { return !stopping && records.get(r.host) === r && r.enabled; }
+  function current(r, manual = false) { return !stopping && records.get(r.host) === r && (manual || r.enabled); }
   async function devices() { return onlineSerials((await adb(["devices", "-l"], { timeout: 5000 })).stdout); }
   async function discovered(host) {
     try { return parseTlsMdnsServices((await adb(["mdns", "services"], { timeout: 5000 })).stdout, host); }
@@ -163,7 +163,7 @@ export function createAdbReconnectManager({
       if (!match) throw new Error("仅允许登记当前已连接的设备。");
       if (!await probe(host, port)) throw new Error("未验证到无线 ADB TLS 端口，未登记。");
       const fingerprint = await identity(adb, match);
-      const record = { host, port, fingerprint, enabled: true, allowScan, lastSerial: match };
+      const record = { host, port, fingerprint, enabled: true, allowScan, lastSerial: match, metadata: records.get(host)?.metadata };
       update(host, record);
       runtime.delete(host);
       emit(record, "enabled", allowScan ? "已启用自动重连及指定设备端口发现。" : "已启用自动重连；主动端口发现关闭。");
@@ -183,12 +183,12 @@ export function createAdbReconnectManager({
   function pauseForSerial(serial) {
     const endpoint = parseEndpoint(serial);
     const r = endpoint ? records.get(endpoint.host) : [...records.values()].find((r) => r.lastSerial === serial);
-    if (r?.enabled) configure(r.host, "pause");
+    if (r && (r.enabled || manualPending.has(r.host))) configure(r.host, "pause");
   }
-  async function accept(r, serial, port, verifyOnline = true) {
-    if (!current(r) || (verifyOnline && !(await devices()).has(serial))) return false;
+  async function accept(r, serial, port, verifyOnline = true, manual = false) {
+    if (!current(r, manual) || (verifyOnline && !(await devices()).has(serial))) return false;
     try {
-      if (await identity(adb, serial) !== r.fingerprint || !current(r)) return false;
+      if (await identity(adb, serial) !== r.fingerprint || !current(r, manual)) return false;
     } catch (error) {
       emit(r, "identity-error", "设备身份无法验证，本次不会接管。", "warn");
       return false;
@@ -196,19 +196,19 @@ export function createAdbReconnectManager({
     if (port !== r.port || serial !== r.lastSerial) update(r.host, { ...r, port, lastSerial: serial });
     return true;
   }
-  async function connect(r, port) {
-    if (!current(r) || !validPort(port) || !await probe(r.host, port) || !current(r)) return false;
+  async function connect(r, port, manual = false) {
+    if (!current(r, manual) || !validPort(port) || !await probe(r.host, port) || !current(r, manual)) return false;
     const serial = `${r.host}:${port}`;
     if ((await devices()).has(serial)) {
-      const ok = await accept(r, serial, port, false);
-      if (!ok && current(r)) configure(r.host, "pause");
+      const ok = await accept(r, serial, port, false, manual);
+      if (!ok && current(r, manual)) configure(r.host, "pause");
       return ok;
     }
     // No implicit pairing, port fallback or auth changes: use the existing ADB server.
     try {
       await adb(["connect", serial], { timeout: 8000 });
-      if (await accept(r, serial, port)) return true;
-      if (current(r) && (await devices()).has(serial)) configure(r.host, "pause");
+      if (await accept(r, serial, port, true, manual)) return true;
+      if (current(r, manual) && (await devices()).has(serial)) configure(r.host, "pause");
       emit(r, "rejected", "连接未获已有配对授权或设备身份不匹配。", "warn");
     } catch (error) {
       emit(r, "connect-failed", "无线 ADB TLS 连接失败，将退避重试。", "warn");
@@ -217,6 +217,65 @@ export function createAdbReconnectManager({
     try { await adb(["disconnect", serial], { timeout: 5000 }); }
     catch (error) { emit(r, "cleanup-failed", "无法清理未验证连接。", "warn"); }
     return false;
+  }
+  // Keep an inventory of authenticated wireless TLS devices without opting in
+  // to automatic reconnect or active discovery. Only the administrator's list
+  // route calls this, and only an already-online device can be remembered.
+  const seen = new Set();
+  async function rememberOnline(list) {
+    if (loadError || stopping) return;
+    for (const d of list) {
+      if (!d.connected || seen.has(d.serial)) continue;
+      let endpoint = parseEndpoint(d.serial);
+      if (!endpoint && d.serial.endsWith(`.${CONNECT_TYPE}`) && isPrivateIpv4(d.ipAddress)) {
+        endpoint = (await discovered(d.ipAddress)).find((entry) => entry.serial === d.serial);
+      }
+      if (!endpoint) continue;
+      const known = records.get(endpoint.host);
+      if (known?.lastSerial === d.serial && known.port === endpoint.port && known.metadata) continue;
+      if (!known && records.size >= MAX_TARGETS) continue;
+      seen.add(d.serial);
+      // Keep failed probes retryable; no auth changes and never scan.
+      try {
+        await lock(async () => {
+          const known = records.get(endpoint.host);
+          if (!known && records.size >= MAX_TARGETS) return;
+          if (!(await devices()).has(d.serial) || !await probe(endpoint.host, endpoint.port)) return;
+          const fingerprint = await identity(adb, d.serial);
+          if (known && known.fingerprint !== fingerprint) return;
+          const metadata = Object.fromEntries(["displayName","model","manufacturer","product","device","androidVersion","sdkVersion"]
+            .filter((key) => typeof d[key] === "string").map((key) => [key, d[key]]));
+          update(endpoint.host, {host: endpoint.host, port: endpoint.port, fingerprint,
+            enabled: known?.enabled ?? false, allowScan: known?.allowScan ?? false, lastSerial: d.serial, metadata});
+        }, {lockKey: endpoint.host});
+      } catch { /* inventory must not break the live device list */ }
+      finally { seen.delete(d.serial); }
+    }
+  }
+  const manualPending = new Set();
+  async function reconnect(host) {
+    if (loadError || stopping || !records.has(host)) throw new Error("未登记该设备。");
+    if (manualPending.has(host)) throw new Error("设备正在重连。");
+    manualPending.add(host);
+    try {
+      return await lock(async () => {
+        const r = records.get(host);
+        if (!r || stopping) throw new Error("未登记该设备。");
+        const candidates = await discovered(host);
+        const online = await devices();
+        for (const {serial, port} of candidates) {
+          if (online.has(serial)) {
+            if (await accept(r, serial, port, false, true)) return { connected: true };
+            if (current(r, true)) configure(host, "pause");
+            throw new Error("设备身份不匹配，已暂停重连。");
+          }
+        }
+        for (const port of [...new Set([...candidates.map(c => c.port),r.port])].slice(0,8)) {
+          if (current(r, true) && await connect(r, port, true)) return { connected: true };
+        }
+        throw new Error("无线 ADB 重连失败，请检查手机无线调试和网络。");
+      }, {lockKey: host});
+    } finally { manualPending.delete(host); }
   }
   async function scan(r, state) {
     if (!r.allowScan) return false;
@@ -291,7 +350,7 @@ export function createAdbReconnectManager({
   }
   function stop() { stopping = true; clearInterval(timer); timer = undefined; }
   load();
-  return { enroll, configure, pauseForSerial, list, tick, start, stop };
+  return { enroll, configure, pauseForSerial, list, tick, start, stop, rememberOnline, reconnect };
 }
 let manager;
 export function getAdbReconnectManager(options) {

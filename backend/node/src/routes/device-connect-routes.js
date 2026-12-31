@@ -19,6 +19,7 @@ export async function handleDeviceConnectRoute(req, res, method, pathname) {
       else if (action === "enable") result = await manager.enroll({
         host: body.host, port: body.port, confirmPaired: body.confirmPaired, allowScan: body.allowScan,
       });
+      else if (action === "reconnect") result = await manager.reconnect(body.host);
       else result = manager.configure(body.host, action);
       sendProtectedJson(res, 200, { success: true, version: APP_VERSION, result });
     } catch (error) {

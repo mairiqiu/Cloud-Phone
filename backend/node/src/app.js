@@ -219,7 +219,7 @@ export function createRequestHandler() {
 
     if (method === "GET" && pathname === "/api/devices") {
       try {
-        const { adbPath, hdcPath, devices, total, host } = await listAllDevices();
+        const { adbPath, hdcPath, devices, total, host } = await listAllDevices({rememberWireless: accessRole !== "viewer"});
         sendProtectedJson(res, 200, {
           success: true,
           version: APP_VERSION,

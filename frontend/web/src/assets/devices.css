@@ -207,3 +207,15 @@
   color: var(--accent-soft);
 }
 
+
+.device-card__reconnect {
+  margin-top: .6rem;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: .5rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.device-card__reconnect:disabled { opacity: .55; cursor: wait; }

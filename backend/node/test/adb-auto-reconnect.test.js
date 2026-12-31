@@ -212,6 +212,7 @@ test("actual HTTP handler denies unauthenticated and viewer requests and accepts
       adb: async (args) => {
         if (args[0] === "devices") return { stdout: host+":"+port+"\\tdevice" };
         if (args[0] === "-s") return { stdout: "1111222233334444" };
+        if (args[0] === "mdns") return {stdout:""};
         assert.fail("unexpected ADB call");
       },
       probe: async () => true,
@@ -244,9 +245,62 @@ test("actual HTTP handler denies unauthenticated and viewer requests and accepts
       assert.equal(decryptPayload(await status.json(),auth.encryptionKey).result[0].enabled,true);
       const pause=await post(url,{action:"pause",host},cookie,auth.encryptionKey);
       assert.equal(decryptPayload(await pause.json(),auth.encryptionKey).result[0].enabled,false);
+      assert.equal((await post(url,{action:"reconnect",host},"cloud_phone_share="+share.token)).status,403);
+      const reconnect=await post(url,{action:"reconnect",host},cookie,auth.encryptionKey);
+      assert.equal(reconnect.status,200);
+      assert.equal(decryptPayload(await reconnect.json(),auth.encryptionKey).result.connected,true);
     } finally { await new Promise(resolve => app.close(resolve)); }
   `;
   await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script], {
     cwd: process.cwd(), env: { ...process.env, CLOUD_PHONE_DATA_DIR: dir }, timeout: 20000,
   });
+});
+
+test("admin inventory remembers online TLS without automatic reconnect; manual reconnect persists across restart", async (t) => {
+  const f = fixture(t);
+  await f.manager.rememberOnline([{connected:true,serial:ep(PORT),displayName:"Honor"}]);
+  assert.equal(f.manager.list()[0].enabled,false);
+  assert.equal(f.manager.list()[0].allowScan,false);
+  assert.equal(f.manager.list()[0].metadata.displayName,"Honor");
+  f.state.online.clear();
+  const fresh = createAdbReconnectManager(f.options);
+  f.probes.length=0;
+  await fresh.tick();
+  assert.deepEqual(f.probes,[]);
+  assert.deepEqual(await fresh.reconnect(HOST),{connected:true});
+  assert.deepEqual(f.probes,[PORT]);
+  assert.equal(fresh.list()[0].enabled,false);
+});
+test("manual reconnect does not use scanning even when enabled, and rejects wrong identity", async (t) => {
+  const f=fixture(t); await enroll(f.manager,true);
+  f.state.online.clear(); f.state.connectedId=OTHER_ID;
+  f.probes.length=0;
+  await assert.rejects(f.manager.reconnect(HOST),/失败/);
+  assert.deepEqual(f.probes,[PORT]);
+  assert(!f.state.online.has(ep(PORT)));
+  assert.equal(f.manager.list()[0].enabled,false);
+});
+test("manual reconnect uses changed mDNS port but never tries unregistered hosts", async (t) => {
+  const f=fixture(t); await enroll(f.manager);
+  f.state.online.clear();f.state.reachable=new Set([PORT+1]);
+  f.state.mdns=`device _adb-tls-connect._tcp ${ep(PORT+1)}`;
+  f.probes.length=0;
+  await assert.rejects(f.manager.reconnect("192.168.12.35"),/未登记/);
+  assert.deepEqual(await f.manager.reconnect(HOST),{connected:true});
+  assert.deepEqual(f.probes,[PORT+1]);
+  assert.equal(f.manager.list()[0].port,PORT+1);
+});
+
+test("offline cards survive disappearance and adopt a new verified transport while keeping gallery key", async () => {
+  const {mergeRememberedDevices}=await import("../src/services/device-list-service.js");
+  const r={host:HOST,port:PORT,lastSerial:ep(PORT),metadata:{displayName:"Honor"}};
+  const offline=mergeRememberedDevices([], [r])[0];
+  assert.equal(offline.connected,false);
+  assert.equal(offline.displayName,"Honor");
+  assert.equal(offline.reconnectHost,HOST);
+  const updated={...r,port:PORT+1,lastSerial:ep(PORT+1)};
+  const online=mergeRememberedDevices([{serial:ep(PORT+1),connected:true}], [updated]);
+  assert.equal(online.length,1);
+  assert.equal(online[0].galleryKey,offline.galleryKey);
+  assert.equal(online[0].connected,true);
 });
