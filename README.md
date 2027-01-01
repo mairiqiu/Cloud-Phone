@@ -25,17 +25,23 @@
 
 ## 远程真机访问（本分支新增）
 
-- [无线 ADB 自动重连](docs/adb-auto-reconnect.md)：已配对且在线的 Android 手机可显式登记；动态端口优先 mDNS，指定设备高端口发现**默认关闭**。
-- [Cloudflare Tunnel / Tailscale / WARP 访问指南](docs/remote-access-cloudflare.md)：HTTPS 源站证书持久化、Access 与 CORS/WebSocket 配置；长期投屏优先私网，不自动发布域名。
-- [远程原生 ADB、scrcpy / QtScrcpy、可选 MCP](docs/remote-adb.md)：复用后端已配对的 ADB server，经认证 SSH 回环转发；MCP 默认只有白名单设备的观察工具。
+**本 Fork 开发分支：`feature/remote-device-access`**。新增功能的架构、模块、接口、构建、测试与维护交接统一见 [远程设备访问文档](docs/remote-device-access.md)。
 
-这些功能不修改手机 ROM、不重新配对、不开放公网 ADB；真实手机重启、外网域名和 Windows QtScrcpy 需按指南验收，当前版本未因此变更。
+- [Go ADB CLI 使用与构建](tools/cloud-phone-adb/README.md)：已有 HTTPS 入口上的 WSS 中继、登录与设备列表；[下载 Windows / Linux / macOS 版本](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-adb-v0.1.0)。
+- [远程 MCP](docs/remote-mcp.md)：Streamable HTTP / Bearer Key、设备白名单、只读与显式授权的六项工具。
+- [无线 ADB 自动重连](docs/adb-auto-reconnect.md)：动态端口优先 mDNS，指定设备高端口发现**默认关闭**。
+- [原生 ADB / scrcpy / QtScrcpy 的 SSH 转发](docs/remote-adb.md)：另选的可信管理员方案，不等于 WSS 中继。
+- [Cloudflare Tunnel / Tailscale / WARP 访问指南](docs/remote-access-cloudflare.md)：HTTPS 证书、Access 和 WebSocket 配置。
+- 移动端抽屉导航、设备去重和离线卡片重连：[功能及维护说明](docs/remote-device-access.md#3-模块边界)。
+
+本分支的下载入口：[自己的 Fork Releases](https://github.com/mairiqiu/Cloud-Phone/releases)。请保留上游来源及许可证。ADB/MCP 功能均不修改手机系统、不重新配对或公开 ADB 端口；实际限制见详细文档。
 
 ---
 
 ## 目录
 
 - [相关链接](#相关链接)
+- [远程真机访问（本分支新增）](#远程真机访问本分支新增)
 - [为什么做这个项目](#为什么做这个项目)
 - [亮点](#亮点)
 - [截图（预留）](#截图预留)
