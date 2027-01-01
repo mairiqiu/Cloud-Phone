@@ -4,7 +4,7 @@
 
 **用浏览器连真机：投屏、触控、文件、应用、终端，都在一个页面里；另有 Android 伴侣 App，在手机上管理设备与全屏投屏。**
 
-当前版本：**v1.29.1** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
+Web / 后端基线：**v1.29.1** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
 
 [English](README.EN.md) · **中文**
 
@@ -12,24 +12,26 @@
 
 ---
 
-## 相关链接
+## 下载与文档
 
 | 平台 | 地址 |
 |------|------|
-| **GitHub** | [github.com/yiyifred/Cloud-Phone](https://github.com/yiyifred/Cloud-Phone) |
-| **Gitee** | [gitee.com/yiyifred/Cloud-Phone](https://gitee.com/yiyifred/Cloud-Phone) |
-| **LINUX DO** | [linux.do](https://linux.do/) |
-| **爱发电** | [ifdian.net/a/yiyifred](https://ifdian.net/a/yiyifred) |
+| **GitHub 源码** | [mairiqiu/Cloud-Phone](https://github.com/mairiqiu/Cloud-Phone) |
+| **下载发布版本** | [GitHub Releases](https://github.com/mairiqiu/Cloud-Phone/releases) |
+| **Android 客户端** | [正式 APK 下载](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-android-v1.29.1-fork.1) |
+| **电脑端 CLI** | [Windows / Linux / macOS](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-adb-v0.1.0) |
+| **F-Droid 更新源** | [仓库入口与安装说明](https://mairiqiu.github.io/Cloud-Phone/)（Pages 发布成功后可用） |
+| **开发与维护文档** | [远程设备访问](docs/remote-device-access.md) |
 
 ---
 
-## 远程真机访问（本分支新增）
+## 远程真机访问
 
-**本 Fork 开发分支：`feature/remote-device-access`**。新增功能的架构、模块、接口、构建、测试与维护交接统一见 [远程设备访问文档](docs/remote-device-access.md)。
+远程访问功能的架构、模块、接口、构建、测试与维护交接统一见 [远程设备访问文档](docs/remote-device-access.md)。
 
 - [Go ADB CLI 使用与构建](tools/cloud-phone-adb/README.md)：已有 HTTPS 入口上的 WSS 中继、登录与设备列表；[下载 Windows / Linux / macOS 版本](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-adb-v0.1.0)。
-- **Android 正式客户端与更新**：[下载本 Fork 正式 APK](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-android-v1.29.1-fork.1) · [F-Droid 自有仓库部署及使用说明](docs/android-fork-release.md)。
-  1. F-Droid 打开「设置 → 软件仓库 → 添加仓库」，使用本 Fork 的 [Pages 仓库入口](https://mairiqiu.github.io/Cloud-Phone/) （首次成功部署后才可用），复制页面上包含签名指纹的完整地址，不使用 GitHub Releases 链接作为仓库源。
+- **Android 正式客户端与更新**：[下载正式 APK](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-android-v1.29.1-fork.1) · [F-Droid 自有仓库部署及使用说明](docs/android-fork-release.md)。
+  1. F-Droid 打开「设置 → 软件仓库 → 添加仓库」，使用项目的 [Pages 仓库入口](https://mairiqiu.github.io/Cloud-Phone/) （首次成功部署后才可用），复制页面上包含签名指纹的完整地址，不使用 GitHub Releases 链接作为仓库源。
   2. 刷新索引，搜索 Cloud-Phone，安装正式签名 APK。若已安装其他签名的上游版本，须先自行备份数据、处理签名冲突；不要直接卸载而未备份。
   3. 后续发布更高 `versionCode` 时，F-Droid 刷新即可检查更新；保持原 APK 和仓库索引签名钥匙。应用内不重复实现自动更新。
 - [远程 MCP](docs/remote-mcp.md)：Streamable HTTP / Bearer Key、设备白名单、只读与显式授权的六项工具。
@@ -38,14 +40,14 @@
 - [Cloudflare Tunnel / Tailscale / WARP 访问指南](docs/remote-access-cloudflare.md)：HTTPS 证书、Access 和 WebSocket 配置。
 - 移动端抽屉导航、设备去重和离线卡片重连：[功能及维护说明](docs/remote-device-access.md#3-模块边界)。
 
-本分支的下载入口：[自己的 Fork Releases](https://github.com/mairiqiu/Cloud-Phone/releases)。请保留上游来源及许可证。ADB/MCP 功能均不修改手机系统、不重新配对或公开 ADB 端口；实际限制见详细文档。
+统一下载入口：[Cloud-Phone Releases](https://github.com/mairiqiu/Cloud-Phone/releases)。请保留上游来源及许可证。ADB/MCP 功能均不修改手机系统、不重新配对或公开 ADB 端口；实际限制见详细文档。
 
 ---
 
 ## 目录
 
-- [相关链接](#相关链接)
-- [远程真机访问（本分支新增）](#远程真机访问本分支新增)
+- [下载与文档](#下载与文档)
+- [远程真机访问](#远程真机访问)
 - [为什么做这个项目](#为什么做这个项目)
 - [亮点](#亮点)
 - [截图（预留）](#截图预留)
@@ -87,7 +89,7 @@ Cloud Phone 就是把这件事做成一个本地 Web 控制台：后端用内置
 | **不投屏也能干活** | 文件管理、应用管理、ADB 终端、画廊截屏——设备在线即可，不必先开 cast |
 | **多设备并发** | 后端 ADB 按设备分组锁，多台手机可同时控制；同设备多用户 WebSocket 并发，ADB 操作按设备排队 |
 | **投屏顶栏顺手** | 多任务/主屏/返回/电源/音量/旋转/剪贴板/录屏/截屏；导航键支持按住与手机同步 |
-| **交互更统一** | Naive UI 外壳统一；手机端底部 Tab 导航，退出登录与主题切换在设置页；Lucide 线稿图标 |
+| **交互更统一** | Naive UI 外壳统一；手机浏览器使用可折叠侧栏抽屉，Android 客户端沿用原导航；退出登录与主题切换在设置页；Lucide 线稿图标 |
 | **操作日志** | 左侧 Tab「日志」：Debug / Info / Warn / Error 分级，认证/导航/设备/投屏/串流/设置/界面分类；**分页加载**（可加载更多）；可搜索、筛选、展开 JSON 详情 |
 | **一键开发** | 根目录 `npm run dev` 先等后端 `/health` 再起 Vite，代理失败有明确提示 |
 | **主题** | 左下角浅色/深色切换；偏好经后端 SQLite 本地持久化同步 |
@@ -607,7 +609,7 @@ chmod +x build-multiarch.sh
 
 ## 致谢
 
-Cloud Phone 站在很多优秀项目肩上，特此感谢（排名不分先后）：
+Cloud-Phone 在 [yiyifred/Cloud-Phone](https://github.com/yiyifred/Cloud-Phone) 的开源基础上独立维护，保留其原许可证和版权声明。感谢原作者及以下开源项目（排名不分先后）：
 
 | 项目 | 用途 | 链接 |
 |---|---|---|
@@ -632,7 +634,7 @@ scrcpy 本体遵循 **Apache License 2.0**（见 `backend/source/scrcpy/LICENSE`
 
 ## 赞助
 
-如果 Cloud Phone 帮你省了时间，欢迎通过 **爱发电** 支持一下，金额随意：
+如希望支持原项目作者，可通过其 **爱发电** 页面自愿赞助：
 
 **[https://ifdian.net/a/yiyifred](https://ifdian.net/a/yiyifred)**
 
@@ -643,10 +645,10 @@ scrcpy 本体遵循 **Apache License 2.0**（见 `backend/source/scrcpy/LICENSE`
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=yiyifred%2FCloud-Phone&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=mairiqiu%2FCloud-Phone&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=yiyifred/Cloud-Phone&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=yiyifred/Cloud-Phone&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=yiyifred/Cloud-Phone&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=mairiqiu/Cloud-Phone&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=mairiqiu/Cloud-Phone&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=mairiqiu/Cloud-Phone&type=date&legend=top-left" />
  </picture>
 </a>
