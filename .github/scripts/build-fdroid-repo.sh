@@ -10,12 +10,12 @@ root="$PWD"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 dist="$RUNNER_TEMP/fdroid-release"
-mkdir -p "$work/repo" "$work/metadata" "$work/icons"
+mkdir -p "$work/repo" "$work/metadata" "$work/repo/icons"
 printf '%s' "$REPO_KEYSTORE" | base64 -d > "$work/repo-key"
 unset REPO_KEYSTORE
 cp "$dist/cloud-phone-android.apk" "$work/repo/cloud-phone-android.apk"
 cp "$root/frontend/android/fdroid/com.yiyi.cloud_phone.yml" "$work/metadata/"
-python - "$root/frontend/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" "$work/icons/icon.png" <<'PY'
+python - "$root/frontend/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" "$work/repo/icons/icon.png" <<'PY'
 import sys
 from PIL import Image
 Image.open(sys.argv[1]).save(sys.argv[2])
@@ -29,7 +29,7 @@ config = {"sdk_path": os.environ["ANDROID_HOME"],
           "repo_url": "https://mairiqiu.github.io/Cloud-Phone/fdroid/repo",
           "repo_name": "Cloud-Phone (mairiqiu fork)",
           "repo_description": "Signed Android releases from mairiqiu/Cloud-Phone",
-          "repo_icon": str(p / "icons" / "icon.png"),
+          "repo_icon": "icon.png",
           "repo_keyalias": "fdroidrepo",
           "keystore": str(p / "repo-key"),
           "keystorepass": password, "keypass": password,
