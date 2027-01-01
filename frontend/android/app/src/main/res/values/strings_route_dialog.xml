@@ -1,0 +1,18 @@
+<resources>
+    <string name="route_dialog_title">内外网连接</string>
+    <string name="route_mode">连接模式</string>
+    <string-array name="route_mode_labels">
+        <item>单地址（原配置）</item>
+        <item>自动：内网优先，不通再走外网</item>
+        <item>仅内网</item>
+        <item>仅外网</item>
+    </string-array>
+    <string name="route_local_label">内网 HTTPS 地址</string>
+    <string name="route_external_label">外网 HTTPS 地址</string>
+    <string name="route_local_example" translatable="false">https://nas.home.example:15173</string>
+    <string name="route_external_example" translatable="false">https://phone.example.com</string>
+    <string name="route_test_local">测试内网</string>
+    <string name="route_test_external">测试外网</string>
+    <string name="route_help">两个入口都应指向同一套 Cloud-Phone。每个地址独立验证证书和登录；不需要填写手机 ADB 地址。</string>
+    <string name="route_save">保存并连接</string>
+</resources>

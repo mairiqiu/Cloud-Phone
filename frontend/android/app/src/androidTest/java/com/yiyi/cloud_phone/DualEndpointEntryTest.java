@@ -4,7 +4,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.view.View;
-import android.widget.Spinner;
+import android.app.Instrumentation;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.os.ParcelFileDescriptor;
+import android.widget.ListView;
+import android.widget.TextView;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
+import com.yiyi.cloud_phone.settings.AppPrefs;
+import com.yiyi.cloud_phone.settings.AppThemeStore;
 import android.widget.EditText;
 import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
@@ -42,20 +51,17 @@ public class DualEndpointEntryTest {
             // gestures can target the IME/lock window instead of the activity on headless CI.
             screen.onActivity(activity -> assertTrue(activity.findViewById(R.id.buttonRouteProfiles).performClick()));
             screen.onActivity(activity -> {
-                View form = null;
-                for (View window : WindowInspector.getGlobalWindowViews())
-                    if (window.findViewById(android.R.id.button1) != null && find(window, Spinner.class, null) != null) form = window;
-                assertNotNull("Route settings dialog must be displayed by the real activity", form);
-                Spinner modes = find(form, Spinner.class, null);
-                int auto = -1;
-                for (int i=0; i<modes.getCount(); i++)
-                    if ("自动：内网优先，不通再走外网".equals(modes.getItemAtPosition(i))) auto=i;
-                assertTrue("Auto mode must be selectable", auto>=0); modes.setSelection(auto);
-                EditText lan = find(form, EditText.class, "https://nas.home.example:15173");
-                EditText wan = find(form, EditText.class, "https://phone.example.com");
-                assertNotNull(lan); assertNotNull(wan);
+                MaterialAutoCompleteTextView modes = routeForm().findViewById(R.id.routeMode);
+                modes.showDropDown();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            screen.onActivity(activity -> chooseMode(RoutePolicy.Mode.AUTO));
+            screen.onActivity(activity -> {
+                View form = routeForm();
+                EditText lan = form.findViewById(R.id.routeLocal);
+                EditText wan = form.findViewById(R.id.routeExternal);
                 lan.setText("https://" + host + ":19442"); wan.setText("https://" + host + ":19443");
-                assertTrue(form.findViewById(android.R.id.button1).performClick());
+                assertTrue(form.getRootView().findViewById(android.R.id.button1).performClick());
             });
             long until = android.os.SystemClock.elapsedRealtime() + 25000;
             AtomicBoolean loggedOutAtSelectedOrigin = new AtomicBoolean();
@@ -70,16 +76,106 @@ public class DualEndpointEntryTest {
         }
     }
 
-    private static <T extends View> T find(View root, Class<T> type, String hint) {
-        if (type.isInstance(root) && (hint == null || root instanceof EditText &&
-                hint.contentEquals(((EditText) root).getHint()))) return type.cast(root);
+    private static View routeForm() {
+        for (View window : WindowInspector.getGlobalWindowViews()) {
+            View form = window.findViewById(R.id.routeForm);
+            if (form != null && form.isShown()) return form;
+        }
+        throw new AssertionError("Route dialog not visible");
+    }
+
+    private static void chooseMode(RoutePolicy.Mode mode) {
+        int index = mode.ordinal();
+        for (View window : WindowInspector.getGlobalWindowViews()) {
+            ListView list = findList(window);
+            if (list == null || !list.isShown() || list.getCount() != RoutePolicy.Mode.values().length) continue;
+            View row = list.getChildAt(index - list.getFirstVisiblePosition());
+            assertNotNull("Requested menu option must be visible", row);
+            assertTrue("Route dropdown must deliver selection",
+                    list.performItemClick(row, index, list.getItemIdAtPosition(index)));
+            return;
+        }
+        throw new AssertionError("Route mode menu not visible");
+    }
+
+    private static ListView findList(View root) {
+        if (root instanceof ListView) return (ListView) root;
         if (root instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) root;
             for (int i=0; i<group.getChildCount(); i++) {
-                T result = find(group.getChildAt(i), type, hint);
+                ListView result = findList(group.getChildAt(i));
                 if (result != null) return result;
             }
         }
         return null;
+    }
+
+    @Test public void themedDialogFollowsAppNotSystemAndCancelDoesNotSave() throws Exception {
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        assumeTrue("Disposable route CI emulator only",
+                "yes".equals(InstrumentationRegistry.getArguments().getString("routingFixture"))
+                        && Build.VERSION.SDK_INT >= 29
+                        && (Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk_gphone")));
+        Context c = inst.getTargetContext();
+        String previous = AppThemeStore.load(c);
+        try {
+            for (String theme : new String[]{AppPrefs.THEME_LIGHT, AppPrefs.THEME_DARK}) {
+                inst.runOnMainSync(() -> AppThemeStore.save(c, theme));
+                RoutePrefs.save(c, RoutePolicy.Mode.SINGLE, "", "");
+                Intent intent = new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_MANAGE_SERVER, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(intent)) {
+                    screen.onActivity(a -> assertTrue(a.findViewById(R.id.buttonRouteProfiles).performClick()));
+                    inst.waitForIdleSync();
+                    int[] sample = new int[2], palette = new int[2];
+                    screen.onActivity(a -> {
+                        View form = routeForm();
+                        boolean dark = AppPrefs.THEME_DARK.equals(theme);
+                        assertEquals(dark, (form.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                                == Configuration.UI_MODE_NIGHT_YES);
+                        TextView status = form.findViewById(R.id.routeStatus);
+                        assertEquals(a.getColor(R.color.auth_text_secondary), status.getCurrentTextColor());
+                        assertTrue(form.findViewById(R.id.routeTestLocal).isShown());
+                        assertTrue(form.getRootView().findViewById(android.R.id.button1).isShown());
+                        // A quiet point inside the dialog's left padding, not the dimmed activity underneath.
+                        form.getLocationOnScreen(sample);
+                        int pad = Math.round(8 * form.getResources().getDisplayMetrics().density);
+                        sample[0] += pad; sample[1] += pad;
+                        palette[0] = a.getColor(R.color.auth_surface);
+                        palette[1] = a.getColor(R.color.m3_surface_container_high);
+                    });
+                    try (ParcelFileDescriptor fd = inst.getUiAutomation().executeShellCommand(
+                                    "screencap -p /data/local/tmp/cloud-phone-route-" + theme + ".png");
+                         InputStream result = new ParcelFileDescriptor.AutoCloseInputStream(fd)) {
+                        while (result.read() != -1) { /* Wait until the screenshot has been written. */ }
+                    }
+                    Bitmap frame = inst.getUiAutomation().takeScreenshot();
+                    assertNotNull(frame);
+                    Bitmap readable = frame.copy(Bitmap.Config.ARGB_8888, false);
+                    int actual = readable.getPixel(sample[0], sample[1]);
+                    readable.recycle();
+                    frame.recycle();
+                    assertTrue("Dialog fill " + Integer.toHexString(actual) + " outside app palette in " + theme,
+                            closeColor(actual, palette[0]) || closeColor(actual, palette[1]));
+                    screen.onActivity(a -> {
+                        View form = routeForm();
+                        ((EditText) form.findViewById(R.id.routeLocal)).setText("not-a-url");
+                        assertTrue(form.findViewById(R.id.routeTestLocal).performClick());
+                        assertNotNull(((EditText) form.findViewById(R.id.routeLocal)).getError());
+                        assertTrue(form.getRootView().findViewById(android.R.id.button2).performClick());
+                        assertEquals(RoutePolicy.Mode.SINGLE, RoutePrefs.mode(a));
+                        assertNotEquals("not-a-url", RoutePrefs.local(a));
+                    });
+                }
+            }
+        } finally {
+            inst.runOnMainSync(() -> AppThemeStore.save(c, previous));
+        }
+    }
+
+    private static boolean closeColor(int actual, int reference) {
+        return Math.abs(Color.red(actual)-Color.red(reference)) <= 12
+                && Math.abs(Color.green(actual)-Color.green(reference)) <= 12
+                && Math.abs(Color.blue(actual)-Color.blue(reference)) <= 12;
     }
 }

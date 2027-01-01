@@ -3,15 +3,13 @@ package com.yiyi.cloud_phone;
 import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
+import android.view.LayoutInflater;
+import android.view.View;
 import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import java.net.URI;
 import java.util.concurrent.Executor;
 
@@ -22,7 +20,7 @@ final class RouteDialog {
     private final Runnable saved;
     private EditText local, external;
     private TextView status;
-    private Spinner modes;
+    private RoutePolicy.Mode selectedMode;
     private AlertDialog dialog;
     private int testGeneration;
 
@@ -30,30 +28,28 @@ final class RouteDialog {
         this.a = a; this.executor = executor; this.saved = saved;
     }
     void show(String suggestedLocal) {
-        LinearLayout pane = new LinearLayout(a);
-        pane.setOrientation(LinearLayout.VERTICAL);
-        int dp = (int)(20 * a.getResources().getDisplayMetrics().density);
-        pane.setPadding(dp, dp / 2, dp, dp / 2);
-        modes = new Spinner(a);
-        String[] labels = {"单地址（原配置）", "自动：内网优先，不通再走外网", "仅内网", "仅外网"};
-        ArrayAdapter<String> items = new ArrayAdapter<>(a, android.R.layout.simple_spinner_item, labels);
-        items.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        modes.setAdapter(items);
-        RoutePolicy.Mode previous = RoutePrefs.mode(a);
-        modes.setSelection(previous.ordinal());
-        pane.addView(modes);
-        local = field(pane, "内网 HTTPS 地址", "https://nas.home.example:15173",
-                RoutePrefs.local(a).isEmpty() ? suggestedLocal : RoutePrefs.local(a));
-        external = field(pane, "外网 HTTPS 地址", "https://phone.example.com", RoutePrefs.external(a));
-        status = new TextView(a); pane.addView(status);
-        status.setText("两个入口都应指向同一套 Cloud-Phone。每个地址独立验证证书和登录；不需要填写手机 ADB 地址。");
-        ScrollView scroll = new ScrollView(a); scroll.addView(pane);
-        dialog = new AlertDialog.Builder(a).setTitle("内外网连接").setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton("保存并连接", null).create();
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(a);
+        View form = LayoutInflater.from(builder.getContext()).inflate(R.layout.dialog_route_profiles, null);
+        MaterialAutoCompleteTextView modes = form.findViewById(R.id.routeMode);
+        String[] labels = a.getResources().getStringArray(R.array.route_mode_labels);
+        modes.setSimpleItems(labels);
+        selectedMode = RoutePrefs.mode(a);
+        modes.setText(labels[selectedMode.ordinal()], false);
+        modes.setOnItemClickListener((parent, row, position, id) ->
+                selectedMode = RoutePolicy.Mode.values()[position]);
+        local = form.findViewById(R.id.routeLocal);
+        external = form.findViewById(R.id.routeExternal);
+        local.setText(RoutePrefs.local(a).isEmpty() ? suggestedLocal : RoutePrefs.local(a));
+        external.setText(RoutePrefs.external(a));
+        status = form.findViewById(R.id.routeStatus);
+        bindTest(form.findViewById(R.id.routeTestLocal), local);
+        bindTest(form.findViewById(R.id.routeTestExternal), external);
+        dialog = builder.setTitle(R.string.route_dialog_title).setView(form)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.route_save, null).create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
-                RoutePrefs.save(a, RoutePolicy.Mode.values()[modes.getSelectedItemPosition()],
+                RoutePrefs.save(a, selectedMode,
                         local.getText().toString(), external.getText().toString());
                 dialog.dismiss();
                 saved.run();
@@ -61,12 +57,7 @@ final class RouteDialog {
         });
     }
 
-    private EditText field(LinearLayout pane, String label, String example, String value) {
-        TextView title = new TextView(a); title.setText(label); pane.addView(title);
-        EditText edit = new EditText(a);
-        edit.setSingleLine(true); edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        edit.setHint(example); edit.setText(value); pane.addView(edit);
-        Button test = new Button(a); test.setText("测试" + label.substring(0, 2)); pane.addView(test);
+    private void bindTest(View test, EditText edit) {
         test.setOnClickListener(v -> {
             final URI u;
             try { u = RoutePolicy.origin(edit.getText().toString()); }
@@ -86,6 +77,5 @@ final class RouteDialog {
                 });
             });
         });
-        return edit;
     }
 }
