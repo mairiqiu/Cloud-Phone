@@ -1,10 +1,11 @@
 name: Cloud-Phone ADB CLI release
 on:
-  push:
-    branches: [feature/remote-device-access]
-    paths:
-      - '.github/workflows/cloud-phone-adb-release.yml'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'CLI release version (e.g. 0.2.0)'
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -12,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.repository == 'mairiqiu/Cloud-Phone'
+    if: github.repository == 'mairiqiu/Cloud-Phone' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,12 +49,14 @@ jobs:
       - name: Publish CLI release
         env:
           GH_TOKEN: ${{ github.token }}
+          CLI_VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          tag=cloud-phone-adb-v0.1.0
+          if [[ ! "$CLI_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo 'Use x.y.z version format' >&2; exit 1; fi
+          tag="cloud-phone-adb-v$CLI_VERSION"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite" >&2
             exit 1
           fi
-          gh release create "$tag" "$RUNNER_TEMP/cloud-phone-dist/"*.zip "$RUNNER_TEMP/cloud-phone-dist/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Cloud-Phone ADB CLI v0.1.0" --notes "Cloud-Phone desktop command-line client. Windows, Linux and macOS (amd64/arm64). See the README in each archive for HTTPS login, device selection and ADB relay usage. Requires a compatible Cloud-Phone backend and Android platform-tools. No server-specific TLS certificate, local configuration, pairing key or password is bundled."
+          gh release create "$tag" "$RUNNER_TEMP/cloud-phone-dist/"*.zip "$RUNNER_TEMP/cloud-phone-dist/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Cloud-Phone ADB CLI v$CLI_VERSION" --notes "Cloud-Phone desktop command-line client. Windows, Linux and macOS (amd64/arm64). See the README in each archive for HTTPS login, device selection and ADB relay usage. Requires a compatible Cloud-Phone backend and Android platform-tools. No server-specific TLS certificate, local configuration, pairing key or password is bundled."
