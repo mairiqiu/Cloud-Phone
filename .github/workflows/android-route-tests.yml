@@ -27,7 +27,8 @@ jobs:
           set -eo pipefail
           sudo chmod a+rw /dev/kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$sdk/sdkmanager" 'system-images;android-30;google_apis;x86_64' 'emulator'
+          "$sdk/sdkmanager" 'platform-tools' 'system-images;android-30;google_apis;x86_64' 'emulator'
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           df -h "$HOME"
           "$sdk/avdmanager" create avd -n routecheck -k 'system-images;android-30;google_apis;x86_64' --device pixel_2 --force </dev/null
           # The ephemeral hosted runner only needs a small test phone.
