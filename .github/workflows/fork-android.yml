@@ -19,7 +19,7 @@ concurrency:
 jobs:
   release:
     if: github.repository == 'mairiqiu/Cloud-Phone' && github.ref == 'refs/heads/feature/remote-device-access'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
       contents: write
@@ -36,7 +36,7 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build release variant and test
         shell: bash
@@ -176,7 +176,7 @@ jobs:
   fdroid-index:
     needs: release
     if: needs.release.outputs.published == 'true' && vars.FDROID_PAGES_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -186,7 +186,7 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -195,7 +195,7 @@ jobs:
           python-version: '3.12'
       - name: Install repository index tools
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           python -m pip install 'fdroidserver==2.4.6' Pillow
       - name: Download and verify the published APK
         env:
@@ -235,7 +235,7 @@ jobs:
 
   deploy-fdroid-pages:
     needs: fdroid-index
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
