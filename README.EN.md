@@ -6,7 +6,7 @@
 
 **Manage real Android devices in the browser: cast, control, files, apps, and shell — plus an Android companion app for the gallery and fullscreen cast on your phone.**
 
-Current version: **v1.30.2** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
+Current version: **v1.30.3** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
 
 [中文](README.md) · **English**
 

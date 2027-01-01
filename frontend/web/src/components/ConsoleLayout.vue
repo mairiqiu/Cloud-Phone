@@ -6,7 +6,7 @@ import DeviceWorkspace from "./DeviceWorkspace.vue";
 import DevicesPanel from "./DevicesPanel.vue";
 import GroupControlPanel from "./GroupControlPanel.vue";
 import LogsPanel from "./LogsPanel.vue";
-import MobileNavDrawer from "./MobileNavDrawer.vue";
+import { useDockViewport } from "../composables/useDockViewport.js";
 import McpPanel from "./McpPanel.vue";
 import SettingsPanel from "./SettingsPanel.vue";
 import { useMobileLayout } from "../composables/useMobileLayout.js";
@@ -59,6 +59,7 @@ const props = defineProps({
 const activeTab = defineModel("activeTab", { type: String, required: true });
 const selectedDevice = defineModel("selectedDevice", { type: Object, default: null });
 const { isMobileLayout } = useMobileLayout();
+const { dockInset } = useDockViewport(isMobileLayout);
 
 // viewer 不能做批量控制（全是往设备发写指令）；浏览器缓存里可能还留着上次的
 // 分组 Tab，这里直接落回设备画廊，避免打开一个点不动的页面。
@@ -130,16 +131,14 @@ function handleTabChange(tabId) {
 </script>
 
 <template>
-  <div class="console-layout" :class="{ 'console-layout--mobile': isMobileLayout }">
+  <div
+    class="console-layout"
+    :class="{ 'console-layout--mobile': isMobileLayout, 'console-layout--dock': isMobileLayout && !workspaceDevice }"
+    :style="isMobileLayout ? { '--dock-inset': dockInset + 'px' } : undefined"
+  >
     <AppSidebar
-      v-if="!isMobileLayout"
-      :active-tab="effectiveTab"
-      :read-only="readOnly"
-      @update:active-tab="handleTabChange"
-      @logout="emit('logout')"
-    />
-    <MobileNavDrawer
-      v-else-if="!workspaceDevice"
+      v-if="!isMobileLayout || !workspaceDevice"
+      :mobile="isMobileLayout"
       :active-tab="effectiveTab"
       :read-only="readOnly"
       @update:active-tab="handleTabChange"

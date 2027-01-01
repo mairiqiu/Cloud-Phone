@@ -1,5 +1,6 @@
 package com.yiyi.cloud_phone;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -22,6 +23,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 
 import java.io.IOException;
@@ -302,7 +304,7 @@ public class MainActivity extends AppCompatActivity {
     private void showTlsFailure(ServerEndpoint endpoint, int attempt, boolean pinned) {
         forceServerSettingsMode(getString(R.string.server_tls_invalid));
         if (!pinned) return;
-        new AlertDialog.Builder(this).setTitle(R.string.server_tls_title)
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.server_tls_title)
                 .setMessage(R.string.server_tls_invalid_explanation)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setNeutralButton(R.string.server_tls_forget, (dialog, which) -> confirmForget(endpoint, attempt))
@@ -311,22 +313,23 @@ public class MainActivity extends AppCompatActivity {
 
     private void showCertificateTrustDialog(ServerEndpoint endpoint, int attempt, X509Certificate certificate,
                                             String fingerprint, String previous, boolean pinned) {
-        EditText input = new EditText(this);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this);
+        Context dialogContext = builder.getContext();
+        EditText input = new androidx.appcompat.widget.AppCompatEditText(dialogContext);
         input.setSingleLine(false);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setHint(R.string.server_tls_fingerprint_hint);
-        LinearLayout panel = new LinearLayout(this);
+        LinearLayout panel = new LinearLayout(dialogContext);
         panel.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         panel.setPadding(pad, 0, pad, 0);
-        TextView details = new TextView(this);
+        TextView details = new com.google.android.material.textview.MaterialTextView(dialogContext);
         details.setText(getString(R.string.server_tls_details, endpoint.host + ":" + endpoint.port, fingerprint)
                 + (pinned ? "\n\n" + getString(R.string.server_tls_changed, previous) : ""));
         details.setTextIsSelectable(true);
         panel.addView(details);
         panel.addView(input);
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle(R.string.server_tls_title).setView(panel)
+        builder.setTitle(R.string.server_tls_title).setView(panel)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.server_tls_verify, null);
         if (pinned) builder.setNeutralButton(R.string.server_tls_forget,
@@ -375,7 +378,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void confirmForget(ServerEndpoint endpoint, int attempt) {
-        new AlertDialog.Builder(this).setTitle(R.string.server_tls_forget)
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.server_tls_forget)
                 .setMessage(R.string.server_tls_forget_confirm)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.server_tls_forget, (dialog, which) -> {

@@ -13,6 +13,7 @@ import {
   Moon,
   Plus,
   Palette,
+  Plug,
   RefreshCw,
   ScrollText,
   User,
@@ -120,6 +121,7 @@ const LUCIDE_ICONS = {
   logout: LogOut,
   user: User,
   palette: Palette,
+  plug: Plug,
   wifi: Wifi,
   "group-control": Users,
 };

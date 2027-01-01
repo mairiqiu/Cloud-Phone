@@ -36,8 +36,6 @@ export default {
     back: "返回",
   },
   sidebar: {
-    openMenu: "開啟選單",
-    closeMenu: "關閉選單",
     brandTitle: "裝置控制台",
     navLabel: "主導覽",
     devices: "裝置",

@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import AppIcon from "./AppIcon.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 const props = defineProps({
+  mobile: Boolean,
   activeTab: {
     type: String,
     required: true,
@@ -24,7 +25,7 @@ const tabs = computed(() => {
     { id: "devices", label: t("sidebar.devices"), icon: "devices" },
     { id: "group-control", label: t("sidebar.groupControl"), icon: "group-control" },
     { id: "logs", label: t("sidebar.logs"), icon: "logs" },
-    { id: "mcp", label: "MCP", icon: "settings" },
+    { id: "mcp", label: "MCP", icon: "plug" },
     { id: "settings", label: t("sidebar.settings"), icon: "settings" },
   ];
 
@@ -34,8 +35,8 @@ const tabs = computed(() => {
 </script>
 
 <template>
-  <aside class="sidebar">
-    <div class="sidebar__brand">
+  <aside class="sidebar" :class="{ 'sidebar--dock': mobile }">
+    <div v-if="!mobile" class="sidebar__brand">
       <div class="sidebar__logo" aria-hidden="true">
         <AppIcon name="phone" />
       </div>
@@ -52,6 +53,7 @@ const tabs = computed(() => {
         type="button"
         class="sidebar__tab"
         :class="{ 'sidebar__tab--active': props.activeTab === tab.id }"
+        :aria-current="props.activeTab === tab.id ? 'page' : undefined"
         @click="emit('update:activeTab', tab.id)"
       >
         <AppIcon :name="tab.icon" />
@@ -59,7 +61,7 @@ const tabs = computed(() => {
       </button>
     </nav>
 
-    <div class="sidebar__footer">
+    <div v-if="!mobile" class="sidebar__footer">
       <ThemeToggle />
       <!-- viewer 无法调用 /api/auth/logout（会被 403），不摆一个按不动的按钮 -->
       <button

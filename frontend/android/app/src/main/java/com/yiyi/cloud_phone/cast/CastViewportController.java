@@ -171,6 +171,9 @@ public final class CastViewportController {
         AppCompatActivity activity = host.activity();
         placeholderView.setVisibility(View.GONE);
         errorOverlay.setVisibility(View.GONE);
+        // A TextureView needs a draw before it creates its SurfaceTexture. Keep
+        // the startup overlay above it, not the video view itself invisible.
+        textureView.setVisibility(View.VISIBLE);
         logOverlay.setVisibility(View.VISIBLE);
         streamReady = false;
         initialInfoReceived = false;
@@ -220,6 +223,9 @@ public final class CastViewportController {
         AppCompatActivity activity = host.activity();
         placeholderView.setVisibility(View.GONE);
         errorOverlay.setVisibility(View.GONE);
+        // A TextureView needs a draw before it creates its SurfaceTexture. Keep
+        // the startup overlay above it, not the video view itself invisible.
+        textureView.setVisibility(View.VISIBLE);
         logOverlay.setVisibility(View.VISIBLE);
         streamReady = false;
         initialInfoReceived = false;
@@ -236,7 +242,7 @@ public final class CastViewportController {
 
     public void stopCast() {
         webSocketSession.close();
-        decoder.release();
+        decoder.resetStream();
         if (backendActive) {
             CastSessionController.stop(
                     host.activity(),
@@ -427,7 +433,7 @@ public final class CastViewportController {
     }
 
     private void onFirstFrameRendered() {
-        if (streamReady) {
+        if (!backendActive || streamReady) {
             return;
         }
         streamReady = true;

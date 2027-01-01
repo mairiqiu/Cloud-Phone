@@ -1,0 +1,63 @@
+@media (max-width: 560px) {
+  /* The viewer banner sits outside the console. Let it take a real row so the
+     gallery and its last item don't extend below the visible viewport. */
+  .app-shell:has(.console-layout--mobile) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .app-shell > .console-layout--mobile {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+
+  .console-layout--dock {
+    --dock-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--dock-height) + var(--dock-inset, 0px));
+  }
+
+  .console-layout--dock > .main-panel {
+    padding-bottom: 0.95rem;
+  }
+
+  .sidebar--dock {
+    position: fixed;
+    inset: auto 0 var(--dock-inset, 0px);
+    z-index: 2;
+    display: block;
+    height: var(--dock-height);
+    padding: 0.25rem max(0.25rem, env(safe-area-inset-right, 0px))
+      calc(0.25rem + env(safe-area-inset-bottom, 0px))
+      max(0.25rem, env(safe-area-inset-left, 0px));
+    border: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+
+  .sidebar--dock .sidebar__tabs {
+    height: 100%;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-content: stretch;
+    gap: 0.125rem;
+  }
+
+  .sidebar--dock .sidebar__tab {
+    height: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0 0.125rem;
+    font-size: var(--fs-xs);
+    line-height: 1.1;
+  }
+
+  .sidebar--dock .sidebar__tab .app-icon { width: 1.125rem; height: 1.125rem; }
+  .sidebar--dock .sidebar__tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}

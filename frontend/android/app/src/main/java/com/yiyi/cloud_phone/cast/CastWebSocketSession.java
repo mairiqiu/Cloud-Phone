@@ -28,7 +28,8 @@ final class CastWebSocketSession {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AnnexBH264Decoder decoder;
-    private okhttp3.WebSocket socket;
+    private volatile okhttp3.WebSocket socket;
+    private volatile long generation;
     private Listener listener;
     private final AtomicBoolean streamReadySent = new AtomicBoolean(false);
 
@@ -53,6 +54,7 @@ final class CastWebSocketSession {
             return;
         }
         this.listener = listener;
+        final long id = ++generation;
         streamReadySent.set(false);
         okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(url);
         SessionCookieHelper.attach(builder, host, port);
@@ -61,19 +63,20 @@ final class CastWebSocketSession {
         try {
             endpointClient = ServerTls.webSocketClient(client, request);
         } catch (java.io.IOException error) {
-            notifyFailure(error.getMessage());
+            notifyFailure(error.getMessage(), id);
             return;
         }
         socket = endpointClient.newWebSocket(request, new okhttp3.WebSocketListener() {
             @Override
             public void onOpen(okhttp3.WebSocket webSocket, okhttp3.Response response) {
+                if (id != generation) return;
                 webSocket.send(okio.ByteString.of(streamParams));
-                notifyOpen();
+                notifyOpen(id);
             }
 
             @Override
             public void onMessage(okhttp3.WebSocket webSocket, okio.ByteString bytes) {
-                handleBinary(bytes.toByteArray());
+                if (id == generation) handleBinary(bytes.toByteArray(), id);
             }
 
             @Override
@@ -86,7 +89,7 @@ final class CastWebSocketSession {
                 if (socket == webSocket) {
                     socket = null;
                 }
-                notifyClosed(reason == null ? "closed" : reason);
+                notifyClosed(reason == null ? "closed" : reason, id);
             }
 
             @Override
@@ -100,7 +103,7 @@ final class CastWebSocketSession {
                 } else if (t != null && t.getMessage() != null) {
                     message = ServerTls.isTlsFailure(t) ? "TLS certificate verification failed; reconnect in server settings" : t.getMessage();
                 }
-                notifyFailure(message);
+                notifyFailure(message, id);
             }
         });
     }
@@ -120,9 +123,9 @@ final class CastWebSocketSession {
         closeQuietly();
     }
 
-    private void handleBinary(byte[] bytes) {
+    private void handleBinary(byte[] bytes, long id) {
         if (startsWithMagic(bytes, MAGIC_INITIAL)) {
-            notifyStreamReadyOnce();
+            notifyStreamReadyOnce(id);
             return;
         }
         if (startsWithMagic(bytes, MAGIC_MESSAGE) || startsWithMagic(bytes, MAGIC_AUDIO)) {
@@ -131,12 +134,12 @@ final class CastWebSocketSession {
         decoder.pushFrame(bytes);
     }
 
-    private void notifyStreamReadyOnce() {
+    private void notifyStreamReadyOnce(long id) {
         if (!streamReadySent.compareAndSet(false, true)) {
             return;
         }
         mainHandler.post(() -> {
-            if (listener != null) {
+            if (id == generation && listener != null) {
                 listener.onStreamReady();
             }
         });
@@ -155,6 +158,7 @@ final class CastWebSocketSession {
     }
 
     private void closeQuietly() {
+        ++generation; // A closing socket must not report an error into the next cast.
         if (socket != null) {
             try {
                 socket.close(1000, "client_stop");
@@ -165,25 +169,25 @@ final class CastWebSocketSession {
         }
     }
 
-    private void notifyOpen() {
+    private void notifyOpen(long id) {
         mainHandler.post(() -> {
-            if (listener != null) {
+            if (id == generation && listener != null) {
                 listener.onOpen();
             }
         });
     }
 
-    private void notifyClosed(String reason) {
+    private void notifyClosed(String reason, long id) {
         mainHandler.post(() -> {
-            if (listener != null) {
+            if (id == generation && listener != null) {
                 listener.onClosed(reason);
             }
         });
     }
 
-    private void notifyFailure(String message) {
+    private void notifyFailure(String message, long id) {
         mainHandler.post(() -> {
-            if (listener != null) {
+            if (id == generation && listener != null) {
                 listener.onFailure(message);
             }
         });
