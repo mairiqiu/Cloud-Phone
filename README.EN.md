@@ -1,10 +1,10 @@
 <div align="center">
 
-# Cloud Phone
+# Cloud-Phone
 
 **Manage real Android devices in the browser: cast, control, files, apps, and shell — plus an Android companion app for the gallery and fullscreen cast on your phone.**
 
-Current version: **v1.29.1** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
+Current version: **v1.30.0** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
 
 [中文](README.md) · **English**
 
@@ -12,30 +12,34 @@ Current version: **v1.29.1** · Node backend + Vue 3 web + Android app · Androi
 
 ---
 
-## Links
+## Downloads and documentation
 
-| Platform | URL |
-|----------|-----|
-| **GitHub** | [github.com/yiyifred/Cloud-Phone](https://github.com/yiyifred/Cloud-Phone) |
-| **Gitee** | [gitee.com/yiyifred/Cloud-Phone](https://gitee.com/yiyifred/Cloud-Phone) |
-| **LINUX DO** | [linux.do](https://linux.do/) |
-| **Afdian** | [ifdian.net/a/yiyifred](https://ifdian.net/a/yiyifred) |
+[![F-Droid self-managed repository](https://img.shields.io/badge/F--Droid-Add%20repository-1976D2?logo=fdroid&logoColor=white)](https://mairiqiu.github.io/Cloud-Phone/) · [Latest release](https://github.com/mairiqiu/Cloud-Phone/releases/latest)
+
+- [Signed Android companion APK](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-android.apk): Android 9+.
+- `scrcpy-server-android-<version>.jar`: device-side casting server, not an Android app to install. Upload it in the Cloud-Phone server management interface only when required.
+- [Go CLI](tools/cloud-phone-adb/README.md): [release downloads](https://github.com/mairiqiu/Cloud-Phone/releases/latest) for Windows/Linux/macOS, amd64/arm64; native adb platform-tools are separate.
+- [SHA256SUMS.txt](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/SHA256SUMS.txt): all release asset checksums.
+
+For F-Droid updates, open the [repository page](https://mairiqiu.github.io/Cloud-Phone/), copy or scan the signed repository URL, add it in F-Droid Settings → Repositories, refresh and install Cloud-Phone. This is a self-managed source, not the official F-Droid catalogue. See the [release and repository guide](docs/android-fork-release.md).
 
 ---
 
-## Remote physical-device access (fork additions)
+## Remote physical-device access
 
-- [Wireless ADB auto-reconnect](docs/adb-auto-reconnect.md): opt in an already paired, online Android device. Try mDNS first; targeted high-port discovery is **off by default**.
-- [Cloudflare Tunnel / Tailscale / WARP setup](docs/remote-access-cloudflare.md): persisted HTTPS origin certificates, Access, CORS and WebSocket settings. Prefer private networking for sustained casting; no public hostname is created automatically.
-- [Native remote ADB, scrcpy / QtScrcpy, optional MCP](docs/remote-adb.md): reuse the existing paired ADB server via authenticated SSH loopback forwarding; MCP observation is read-only by default and device-allowlisted.
+- [Scoped ADB-over-WSS CLI](tools/cloud-phone-adb/README.md)
+- [Remote MCP (Streamable HTTP)](docs/remote-mcp.md)
+- [Wireless ADB auto-reconnect](docs/adb-auto-reconnect.md)
+- [Cloudflare Tunnel / Tailscale / WARP](docs/remote-access-cloudflare.md)
+- [Native remote ADB, scrcpy / QtScrcpy via SSH](docs/remote-adb.md)
+- [Architecture, API overview and maintenance](docs/remote-device-access.md)
 
-The additions do not repair phone-side ROM/mDNS, pair new devices automatically, or expose a public ADB socket. Real-phone reboot, public hostname access and Windows QtScrcpy still require acceptance testing. The upstream version number is unchanged.
 
 ---
 
 ## Table of contents
 
-- [Links](#links)
+- [Downloads and documentation](#downloads-and-documentation)
 - [What it is](#what-it-is)
 - [Highlights](#highlights)
 - [Screenshots](#screenshots)
@@ -603,6 +607,8 @@ For this repo, please file clear, reproducible issues and focused pull requests.
 ---
 
 ## Acknowledgements
+
+Cloud-Phone is independently maintained based on [yiyifred/Cloud-Phone](https://github.com/yiyifred/Cloud-Phone). Original copyright and license notices are retained.
 
 Thanks to these projects (in no particular order):
 

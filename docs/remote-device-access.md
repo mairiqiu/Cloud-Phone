@@ -1,6 +1,6 @@
-# 本 Fork：远程真机访问与开发交接
+# 远程真机访问与开发交接
 
-适用分支：`feature/remote-device-access`。本分支基于上游 Cloud-Phone v1.29.1 增量开发；保留已有 Web、Android 伴侣 App、iOS WDA 等能力。本页是新增功能索引和维护入口，不代表上游已合并这些功能。
+适用稳定分支：`main`。项目基于上游 Cloud-Phone v1.29.1 独立维护；保留已有 Web、Android 伴侣 App、iOS WDA 等能力。本页是远程功能索引和维护入口。
 
 ## 1. 架构
 
@@ -21,7 +21,7 @@ flowchart LR
 
 | 功能 | 用途 | 详细文档 |
 | --- | --- | --- |
-| Go CLI ADB over WSS | 管理员登录、会话、设备清单、对选定设备临时开启原生 ADB 中转 | [CLI 使用与构建](../tools/cloud-phone-adb/README.md) · [发布下载](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-adb-v0.1.0) |
+| Go CLI ADB over WSS | 管理员登录、会话、设备清单、对选定设备临时开启原生 ADB 中转 | [CLI 使用与构建](../tools/cloud-phone-adb/README.md) · [发布下载](https://github.com/mairiqiu/Cloud-Phone/releases/latest) |
 | 远程 MCP | 只读观察或限权设备控制，供 Agent 使用 | [远程 MCP](remote-mcp.md) |
 | 无线 ADB 重连 | 已配对手机的动态端口发现、手动重连、可选自动重连 | [自动重连](adb-auto-reconnect.md) |
 | HTTPS 接入 | Cloudflare Tunnel / Tailscale / WARP、TLS 证书信任 | [远程访问](remote-access-cloudflare.md) |
@@ -41,7 +41,8 @@ flowchart LR
 | `frontend/web/src/components/AdbRelayDialog.vue` / `McpPanel.vue` | 管理员设置、启停中继与 MCP 管理 |
 | `frontend/web/src/components/MobileNavDrawer.vue` / `AppShell.vue` / `ConsoleLayout.vue` | 窄屏抽屉导航；复用原权限与页面入口 |
 | `frontend/web/vite.config.js` / `ws-proxy.mjs` | 开发与生产 WebSocket 代理 |
-| `.github/workflows/cloud-phone-adb-release.yml` | Go CLI 单元测试、交叉编译、打包与 Release |
+| `.github/workflows/cloud-phone-adb-release.yml` | 独立 Go CLI 构建验证，不发布正式 Release |
+| `.github/workflows/project-release.yml` | main 分支手动统一发布 APK、JAR、Go CLI 与 F-Droid |
 
 同一台 Android 可能同时通过 IP:port 和 mDNS 出现；后端必须先验证设备身份再合并，不以型号或设备名判断。保留有效会话和选中的 transport，不通过主动断开其他设备来去重。离线记录用于已登记设备的手动重连，自动扫描默认关闭。窄屏导航打开抽屉后选择入口会关闭抽屉；桌面布局与原管理员/只读分享权限不变。
 
@@ -60,7 +61,7 @@ MCP 工具：`list_devices`、`screenshot`（观察）；`tap`、`swipe`、`pres
 
 ## 5. 开发、构建与验证
 
-在自己的 Fork 检出本分支。保留上游安装与构建说明；新增模块验证：
+检出本仓库的 `main`（开发内容先在功能分支验证）。保留上游安装与构建说明；新增模块验证：
 
 ```bash
 npm --prefix backend/node ci
@@ -79,7 +80,7 @@ Go 版本见 go.mod。发布流程测试 Linux 构建入口并交叉构建 Windo
 
 ## 6. 部署与安全
 
-- 使用本分支源码和原项目部署方法；升级前备份原有数据与镜像，保留 ADB 配对文件和数据库，确认 TLS 信任与 WSS 代理正常。不应为 CLI 新增公网端口。
+- 使用本仓库稳定版本源码和原项目部署方法；升级前备份原有数据与镜像，保留 ADB 配对文件和数据库，确认 TLS 信任与 WSS 代理正常。不应为 CLI 新增公网端口。
 - 中继默认关闭，临时授权到期、管理员会话撤销或手动关闭时断开；控制租约丢失、目标身份变化也会拒绝。手机自身的无线调试配对保持不变。
 - MCP 必须单独启用，密钥明文仅在创建后显示一次；不要把密钥放在 URL 或源码，按需轮换与撤销。严格控制租约按 [MCP 指南](remote-mcp.md) 配置。
 - 本地记住登录只保存会话而非密码，限制文件权限；不用时停止 CLI、撤销服务端授权并注销。不得把本地 ADB 监听转发公网。

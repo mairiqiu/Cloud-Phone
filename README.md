@@ -1,10 +1,10 @@
 <div align="center">
 
-# Cloud Phone
+# Cloud-Phone
 
 **用浏览器连真机：投屏、触控、文件、应用、终端，都在一个页面里；另有 Android 伴侣 App，在手机上管理设备与全屏投屏。**
 
-Web / 后端基线：**v1.29.1** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
+当前版本：**v1.30.0** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
 
 [English](README.EN.md) · **中文**
 
@@ -14,33 +14,49 @@ Web / 后端基线：**v1.29.1** · Node 后端 + Vue 3 Web + Android 客户端 
 
 ## 下载与文档
 
-| 平台 | 地址 |
-|------|------|
-| **GitHub 源码** | [mairiqiu/Cloud-Phone](https://github.com/mairiqiu/Cloud-Phone) |
-| **下载发布版本** | [GitHub Releases](https://github.com/mairiqiu/Cloud-Phone/releases) |
-| **Android 客户端** | [正式 APK 下载](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-android-v1.29.1-fork.1) |
-| **电脑端 CLI** | [Windows / Linux / macOS](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-adb-v0.1.0) |
-| **F-Droid 更新源** | [仓库入口与安装说明](https://mairiqiu.github.io/Cloud-Phone/)（Pages 发布成功后可用） |
-| **开发与维护文档** | [远程设备访问](docs/remote-device-access.md) |
+[![F-Droid 自有软件仓库](https://img.shields.io/badge/F--Droid-Add%20repository-1976D2?logo=fdroid&logoColor=white)](https://mairiqiu.github.io/Cloud-Phone/) · [最新正式版本](https://github.com/mairiqiu/Cloud-Phone/releases/latest) · [开发维护文档](docs/remote-device-access.md)
+
+### 正式版本下载
+
+每个正式 Release 同时包含以下组件，按需下载，不必全部下载。最新版本以 [Release 页面](https://github.com/mairiqiu/Cloud-Phone/releases/latest) 为准。
+
+| 文件 | 用途 |
+| --- | --- |
+| [cloud-phone-android.apk](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-android.apk) | Android 9+ 正式客户端，安装到用于控制设备的手机上。 |
+| [scrcpy-server-android-<版本>.jar](https://github.com/mairiqiu/Cloud-Phone/releases/latest) | 被控 Android 的设备端投屏服务，负责画面、音频、控制；不是手机安装包。按需在 Cloud-Phone 网页的 scrcpy-server 管理页面上传，或按[设备端说明](#设备端-scrcpy-server)放到服务端对应目录。 |
+| Cloud-Phone ADB CLI | 电脑端单文件 Go 客户端；登录 Cloud-Phone，通过已有 HTTPS/WSS 中转已授权的真机 ADB 指令。需另行安装 Android platform-tools，见[使用教程](tools/cloud-phone-adb/README.md)。 |
+| [SHA256SUMS.txt](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/SHA256SUMS.txt) | 下载文件完整性检查；Release 同时含公开签名证书和构建来源清单。 |
+
+**电脑端 CLI 下载（选择与电脑系统、CPU 架构相同的一项）**
+
+| 系统 | x64（amd64） | ARM64 |
+| --- | --- | --- |
+| Windows | [下载 ZIP](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-adb-windows-amd64.zip) | [下载 ZIP](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-adb-windows-arm64.zip) |
+| Linux | [下载 ZIP](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-adb-linux-amd64.zip) | [下载 ZIP](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-adb-linux-arm64.zip) |
+| macOS | [Intel ZIP](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-adb-darwin-amd64.zip) | [Apple Silicon ZIP](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-adb-darwin-arm64.zip) |
+
+### F-Droid 自有更新源
+
+[打开仓库并复制带签名指纹的完整地址或扫码](https://mairiqiu.github.io/Cloud-Phone/)。
+
+1. 安装 [F-Droid 客户端](https://f-droid.org/)。
+2. 打开 F-Droid「设置 → 软件仓库 → 添加仓库」，扫描二维码或粘贴完整地址（含证书指纹），确认添加。不要把 GitHub Releases 网页当作仓库地址。
+3. 刷新索引，搜索 Cloud-Phone，安装正式 APK。已有不同签名的安装不能直接覆盖，应先自行备份数据并处理签名冲突。
+4. 后续每次刷新即可检查更高版本；安装由 Android 系统确认。项目仅发布最近五个正式版本，APK 签名和仓库索引签名保持稳定。
+
+这是本项目自维护软件仓库，并非 F-Droid 官方目录收录。维护者见 [Android、F-Droid 与统一发布流程](docs/android-fork-release.md)。
 
 ---
 
 ## 远程真机访问
 
-远程访问功能的架构、模块、接口、构建、测试与维护交接统一见 [远程设备访问文档](docs/remote-device-access.md)。
+- [Go CLI 使用与构建](tools/cloud-phone-adb/README.md)：登录、会话、设备列表及现有 HTTPS 入口上的 WSS 中继。
+- [远程 MCP](docs/remote-mcp.md)：Streamable HTTP / Bearer Key、设备白名单、只读与显式授权工具。
+- [无线 ADB 自动重连](docs/adb-auto-reconnect.md)：动态端口优先 mDNS，指定设备高端口发现默认关闭。
+- [原生 ADB / scrcpy / QtScrcpy 的 SSH 转发](docs/remote-adb.md)：另选可信管理员通道，不等于 WSS 中继。
+- [Cloudflare Tunnel / Tailscale / WARP](docs/remote-access-cloudflare.md)：TLS、Access、WebSocket 及私网接入。
+- [增量架构、接口摘要与维护交接](docs/remote-device-access.md)：移动抽屉、去重、离线卡片、测试和已知边界。
 
-- [Go ADB CLI 使用与构建](tools/cloud-phone-adb/README.md)：已有 HTTPS 入口上的 WSS 中继、登录与设备列表；[下载 Windows / Linux / macOS 版本](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-adb-v0.1.0)。
-- **Android 正式客户端与更新**：[下载正式 APK](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-android-v1.29.1-fork.1) · [F-Droid 自有仓库部署及使用说明](docs/android-fork-release.md)。
-  1. F-Droid 打开「设置 → 软件仓库 → 添加仓库」，使用项目的 [Pages 仓库入口](https://mairiqiu.github.io/Cloud-Phone/) （首次成功部署后才可用），复制页面上包含签名指纹的完整地址，不使用 GitHub Releases 链接作为仓库源。
-  2. 刷新索引，搜索 Cloud-Phone，安装正式签名 APK。若已安装其他签名的上游版本，须先自行备份数据、处理签名冲突；不要直接卸载而未备份。
-  3. 后续发布更高 `versionCode` 时，F-Droid 刷新即可检查更新；保持原 APK 和仓库索引签名钥匙。应用内不重复实现自动更新。
-- [远程 MCP](docs/remote-mcp.md)：Streamable HTTP / Bearer Key、设备白名单、只读与显式授权的六项工具。
-- [无线 ADB 自动重连](docs/adb-auto-reconnect.md)：动态端口优先 mDNS，指定设备高端口发现**默认关闭**。
-- [原生 ADB / scrcpy / QtScrcpy 的 SSH 转发](docs/remote-adb.md)：另选的可信管理员方案，不等于 WSS 中继。
-- [Cloudflare Tunnel / Tailscale / WARP 访问指南](docs/remote-access-cloudflare.md)：HTTPS 证书、Access 和 WebSocket 配置。
-- 移动端抽屉导航、设备去重和离线卡片重连：[功能及维护说明](docs/remote-device-access.md#3-模块边界)。
-
-统一下载入口：[Cloud-Phone Releases](https://github.com/mairiqiu/Cloud-Phone/releases)。请保留上游来源及许可证。ADB/MCP 功能均不修改手机系统、不重新配对或公开 ADB 端口；实际限制见详细文档。
 
 ---
 
