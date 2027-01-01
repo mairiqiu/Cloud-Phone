@@ -52,7 +52,7 @@ jobs:
         working-directory: frontend/android
         run: |
           set -euo pipefail
-          bash gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+          bash gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testReleaseUnitTest :app:assembleRelease
           test -s app/build/outputs/apk/release/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | sed -n '1p'
           echo "Release-variant compilation and tests succeeded (unsigned build only)." >> "$GITHUB_STEP_SUMMARY"
