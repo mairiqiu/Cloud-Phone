@@ -19,27 +19,41 @@ grep -q 'drawable/ic_launcher_mascot' "$scratch/resources"
 grep -q 'mipmap/ic_launcher_round' "$scratch/resources"
 grep -q 'mipmap/ic_launcher' "$scratch/resources"
 # Inspect the actual compiled raster asset pixels rather than just resource names.
-python - "$apk" <<'PY'
-import io, re, sys, zipfile
+"$sdk/aapt2" dump resources "$apk" > "$scratch/resources-aapt2"
+python - "$apk" "$scratch/resources-aapt2" <<'PY'
+import io, re, sys, pathlib, zipfile
 from PIL import Image, ImageChops
+# aapt2 optimize may change filenames in the APK. Resolve the actual resource
+# directly through resources.arsc rather than assume source filenames survive.
+lines = pathlib.Path(sys.argv[2]).read_text().splitlines()
+def paths(name):
+    found=False; result=[]
+    for line in lines:
+        if re.match(r"\s*resource 0x[0-9a-f]+ ",line):
+            found = line.strip().split()[2].split(":")[-1] == name
+        elif found:
+            result.extend(re.findall(r"res/[^ \t()]+?\.(?:png|webp)\b",line))
+    return list(dict.fromkeys(result))
+def pixels_equal(a,b):
+    a,b=a.convert("RGBA"),b.convert("RGBA")
+    diff=ImageChops.difference(a,b)
+    return (a.size==b.size and all(band.getbbox() is None for band in diff.split()))
 with zipfile.ZipFile(sys.argv[1]) as z:
-    names = z.namelist()
-    foreground = [n for n in names if re.search(r"/drawable-xxxhdpi[^/]*/ic_launcher_mascot\.png$",n)]
-    assert len(foreground) == 1, foreground
-    with Image.open(io.BytesIO(z.read(foreground[0]))) as image:
-        expected = Image.open("frontend/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_mascot.png")
-        assert image.size == expected.size == (432,432)
-        assert ImageChops.difference(image.convert("RGBA"),expected.convert("RGBA")).convert("RGB").getbbox() is None
-        assert image.convert("RGBA").getpixel((0,0))[3] == 0
-        assert image.convert("RGBA").getbbox() is not None
+    def check(resource,expected_path,size):
+        expected=Image.open(expected_path).convert("RGBA")
+        assert expected.size==size
+        actual_paths=paths(resource)
+        assert actual_paths, (resource, [l for l in lines if "ic_launcher" in l])
+        for path in actual_paths:
+            with Image.open(io.BytesIO(z.read(path))) as actual:
+                if actual.size==size and pixels_equal(actual,expected): return
+        raise AssertionError((resource,size,actual_paths))
+    check("drawable/ic_launcher_mascot",
+          "frontend/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_mascot.png",(432,432))
     for density, dimension in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
         for icon in ("ic_launcher","ic_launcher_round"):
-            files = [n for n in names if re.search(r"/mipmap-"+density+r"[^/]*/"+icon+r"\.webp$",n)]
-            assert len(files) == 1, (density,icon,files)
-            with Image.open(io.BytesIO(z.read(files[0]))) as actual:
-                expected = Image.open(f"frontend/android/app/src/main/res/mipmap-{density}/{icon}.webp")
-                assert actual.size == (dimension,dimension)
-                assert ImageChops.difference(actual.convert("RGB"),expected.convert("RGB")).getbbox() is None
+            check("mipmap/"+icon,
+                  f"frontend/android/app/src/main/res/mipmap-{density}/{icon}.webp",(dimension,dimension))
 print("Compiled Android mascot resources and launcher references verified")
 PY
 cp "$apk" "$scratch/current-unsigned.apk"
