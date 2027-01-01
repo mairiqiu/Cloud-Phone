@@ -2,9 +2,11 @@
 
 # Cloud-Phone
 
+<img src="frontend/android/branding/cloud-phone-icon.png" width="112" height="112" alt="Cloud-Phone mascot">
+
 **用浏览器连真机：投屏、触控、文件、应用、终端，都在一个页面里；另有 Android 伴侣 App，在手机上管理设备与全屏投屏。**
 
-当前版本：**v1.30.1** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
+当前版本：**v1.30.2** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
 
 [English](README.EN.md) · **中文**
 
@@ -50,7 +52,7 @@ https://mairiqiu.github.io/Cloud-Phone/fdroid/repo?fingerprint=b29a8c945056a2c31
 1. 安装 [F-Droid 客户端](https://f-droid.org/)。
 2. 打开 F-Droid「设置 → 软件仓库 → 添加仓库」，扫描二维码或粘贴完整地址（含证书指纹），确认添加。不要把 GitHub Releases 网页当作仓库地址。
 3. 刷新索引，搜索 Cloud-Phone，安装正式 APK。已有不同签名的安装不能直接覆盖，应先自行备份数据并处理签名冲突。
-4. 后续每次刷新即可检查更高版本；安装由 Android 系统确认。项目仅发布最近五个正式版本，APK 签名和仓库索引签名保持稳定。
+4. 后续每次刷新即可检查更高版本（GitHub Pages 缓存可能需要约 10 分钟更新）；安装由 Android 系统确认。项目仅发布最近五个正式版本，APK 签名和仓库索引签名保持稳定。
 
 这是本项目自维护软件仓库，并非 F-Droid 官方目录收录。维护者见 [Android、F-Droid 与统一发布流程](docs/android-fork-release.md)。
 

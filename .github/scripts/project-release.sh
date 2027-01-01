@@ -156,10 +156,41 @@ elif [[ "$mode" == retain ]]; then
   jq -e --arg version "$RELEASE_VERSION" --arg hash "$hash" --argjson code "$code" '.versionName == $version and .sha256 == $hash and .versionCode == $code' "$tmp/live.json" >/dev/null
   curl --fail --silent --show-error --location "$url/fdroid/repo/com.yiyi.cloud_phone_${code}.apk" -o "$tmp/live.apk"
   [[ "$(sha256sum "$tmp/live.apk" | cut -d' ' -f1)" == "$hash" ]]
-  curl --fail --silent --show-error --location "$url/fdroid/repo/entry.jar" -o "$tmp/entry.jar"
-  jarsigner -verify "$tmp/entry.jar"
-  publicfp="$(LC_ALL=C keytool -printcert -jarfile "$tmp/entry.jar" | awk -F'SHA256: ' '/SHA256: / {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
-  [[ "$publicfp" == "$(jq -er .fingerprint "$tmp/live.json")" ]]
+  mkdir -p "$tmp/live-repo"
+  # Pages can serve old and new objects during a cache window. Require a
+  # consistent newest, signed index before retention (never delete on skew).
+  checked=false
+  for attempt in {1..12}; do
+    revision="$GITHUB_SHA-$attempt"
+    base="$url/fdroid/repo"
+    repo="$tmp/live-repo"
+    if curl -fsSL "$base/entry.jar?rev=$revision" -o "$repo/entry.jar" &&
+        curl -fsSL "$base/index-v1.jar?rev=$revision" -o "$repo/index-v1.jar" &&
+        curl -fsSL "$base/index-v2.json?rev=$revision" -o "$repo/index-v2.json"; then
+      both=true
+      for signed in "$repo/entry.jar" "$repo/index-v1.jar"; do
+        jarsigner -verify "$signed" || { both=false; break; }
+        publicfp="$(LC_ALL=C keytool -printcert -jarfile "$signed" | awk -F'SHA256: ' '/SHA256: / {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
+        [[ "$publicfp" == "$(jq -er .fingerprint "$tmp/live.json")" ]] || { both=false; break; }
+      done
+      if [[ "$both" == true ]]; then
+        # Files are downloaded only from this exact repo and safe relative paths.
+        icons="$(jq -er '[.repoIcon.name, .appIcon.name][] | select(test("^/[A-Za-z0-9._/-]+$"))' "$tmp/live.json")"
+        icons_ok=true
+        while IFS= read -r icon; do
+          [[ "$icon" != *..* && "$icon" == /* && "$icon" != //* ]] || { icons_ok=false; break; }
+          mkdir -p "$(dirname "$repo$icon")"
+          curl -fsSL "$base$icon?rev=$revision" -o "$repo$icon" || { icons_ok=false; break; }
+        done <<< "$icons"
+        if [[ "$icons_ok" == true ]] &&
+          python3 .github/scripts/fdroid-verify.py live "$repo" "$tmp/live.json" frontend/android/branding/cloud-phone-icon.png; then
+          checked=true; break
+        fi
+      fi
+    fi
+    sleep 10
+  done
+  [[ "$checked" == true ]] || { echo "Live signed repository/index/icon verification failed; retention skipped." >&2; exit 1; }
   release_list | stable_tags > "$tmp/stable-tags.txt"
   [[ "$(head -n 1 "$tmp/stable-tags.txt")" == "$tag" ]] || { echo "Not newest release; no retention changes" >&2; exit 1; }
   if [[ "${CLEANUP_LEGACY_TRIALS:-false}" == true ]]; then

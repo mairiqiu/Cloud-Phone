@@ -46,3 +46,7 @@ https://mairiqiu.github.io/Cloud-Phone/fdroid/repo?fingerprint=b29a8c945056a2c31
 
 [QR code](https://mairiqiu.github.io/Cloud-Phone/fdroid-repo-qr.png).
 See [F-Droid repository guide](https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/) and [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+## Branding and repository refresh (1.30.2+)
+
+The canonical mascot artwork is `frontend/android/branding/cloud-phone-icon.png`. Regenerate the Android density/raster/adaptive resources using `python3 scripts/generate-android-branding.py` (Pillow). The same artwork is copied to both F-Droid's repository icon and localized app metadata. The signed v1/v2 indexes are verified for the latest stable version and APK identity; the repository icon and store icon are checked before publishing and again on live Pages before retention. A verified previous v2 snapshot is used to generate an incremental index when available; older or uncached clients can still fetch the complete index. GitHub Pages may cache objects for about ten minutes; refresh F-Droid after the deployment has completed. The APK and index signing identities must remain unchanged.

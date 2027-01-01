@@ -14,6 +14,7 @@ on:
       - 'backend/node/package-lock.json'
       - '.github/workflows/project-release.yml'
       - '.github/scripts/build-fdroid-repo.sh'
+      - '.github/scripts/fdroid-*.py'
       - '.github/scripts/project-release.sh'
   workflow_dispatch:
     inputs:
@@ -98,6 +99,9 @@ jobs:
           bash gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testReleaseUnitTest :app:assembleRelease
           test -s app/build/outputs/apk/release/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | sed -n '1p'
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/android-resources.txt"
+          grep -q 'drawable/ic_launcher_mascot' "$RUNNER_TEMP/android-resources.txt"
+          grep -q 'mipmap/ic_launcher_round' "$RUNNER_TEMP/android-resources.txt"
       - name: Verify requested project version
         if: steps.request.outputs.version != ''
         env:
