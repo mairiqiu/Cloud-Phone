@@ -22,7 +22,7 @@ import java.security.cert.X509Certificate;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import org.json.JSONObject;
+import com.yiyi.cloud_phone.workspace.CastSettingsStore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
@@ -59,7 +59,8 @@ public class MirrorSurfaceTest {
         if (handoff) {
             intent.putExtra(CastFullscreenActivity.EXTRA_BACKEND_READY,true);
             intent.putExtra(CastFullscreenActivity.EXTRA_STREAM_PARAMS,
-                CastPayloadBuilder.streamParamsFromPayload(new JSONObject()));
+                CastPayloadBuilder.streamParamsFromPayload(CastPayloadBuilder.fromMirror(
+                        CastSettingsStore.loadMirror(app,"mirror-fixture"),30)));
         }
         try {
             if (handoff) {
