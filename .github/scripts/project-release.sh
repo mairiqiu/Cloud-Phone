@@ -6,7 +6,7 @@ set -euo pipefail
 tag="v$RELEASE_VERSION"
 dist="$RUNNER_TEMP/cloud-phone-android-dist"
 fdroid="$RUNNER_TEMP/fdroid-release"
-mode="${1:?prepare, publish, or retain}"
+mode="${1:?prepare, publish, retain, or verify-live}"
 release_list() {
   gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s '[.[][]]'
 }
@@ -140,11 +140,16 @@ EOF
   gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets | jq -e '.isDraft == false and ([.assets[].name] | length) == 12' >/dev/null
   echo "published=true" >> "$GITHUB_OUTPUT"
   echo "tag=$tag" >> "$GITHUB_OUTPUT"
-elif [[ "$mode" == retain ]]; then
+elif [[ "$mode" == retain || "$mode" == verify-live ]]; then
   # Only run after Pages deployment succeeded. Independently validate the live
   # static site points at this version and the APK bytes match the release.
   tmp="$(mktemp -d)"
-  gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$tmp" --pattern android-release.json
+  if [[ "$mode" == verify-live ]]; then
+    # Public, standalone read-only check; this mode never creates or deletes releases.
+    curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/android-release.json" -o "$tmp/android-release.json"
+  else
+    gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$tmp" --pattern android-release.json
+  fi
   code="$(jq -er .versionCode "$tmp/android-release.json")"
   hash="$(jq -er .sha256 "$tmp/android-release.json")"
   url="https://mairiqiu.github.io/Cloud-Phone"
@@ -173,12 +178,12 @@ elif [[ "$mode" == retain ]]; then
         publicfp="$(LC_ALL=C keytool -printcert -jarfile "$signed" | awk -F'SHA256: ' '/SHA256: / {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')"
         [[ "$publicfp" == "$(jq -er .fingerprint "$tmp/live.json")" ]] || { both=false; break; }
       done
-      if [[ "$both" == true ]]; then
-        # Files are downloaded only from this exact repo and safe relative paths.
-        icons="$(jq -er '[.repoIcon.name, .appIcon.name][] | select(test("^/[A-Za-z0-9._/-]+$"))' "$tmp/live.json")"
+      if [[ "$both" == true ]] &&
+        icons="$(python3 .github/scripts/fdroid-verify.py icon-paths "$repo" "$tmp/live.json")"; then
+        # Both exact paths are validated against the authenticated index, not
+        # merely filtered from the unsigned landing-page JSON.
         icons_ok=true
         while IFS= read -r icon; do
-          [[ "$icon" != *..* && "$icon" == /* && "$icon" != //* ]] || { icons_ok=false; break; }
           mkdir -p "$(dirname "$repo$icon")"
           curl -fsSL "$base$icon?rev=$revision" -o "$repo$icon" || { icons_ok=false; break; }
         done <<< "$icons"
@@ -191,6 +196,10 @@ elif [[ "$mode" == retain ]]; then
     sleep 10
   done
   [[ "$checked" == true ]] || { echo "Live signed repository/index/icon verification failed; retention skipped." >&2; exit 1; }
+  if [[ "$mode" == verify-live ]]; then
+    echo "Live repository validation complete (no release changes)."
+    exit 0
+  fi
   release_list | stable_tags > "$tmp/stable-tags.txt"
   [[ "$(head -n 1 "$tmp/stable-tags.txt")" == "$tag" ]] || { echo "Not newest release; no retention changes" >&2; exit 1; }
   if [[ "${CLEANUP_LEGACY_TRIALS:-false}" == true ]]; then

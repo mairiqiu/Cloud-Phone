@@ -128,3 +128,9 @@ for link in links.paths: assert (site/link).is_file(), link
 assert (site/"fdroid-repo-qr.png").stat().st_size>0
 print("Verified previous → current signed index-v2 delta, stable versions and local HTML download links")
 PY
+
+# Exercise production live validation and the exact icon URL selector on the
+# freshly signed fixture. Regression tests also reject unsafe or mismatched paths.
+python .github/scripts/fdroid-verify-tests.py
+python .github/scripts/fdroid-verify.py icon-paths _site/fdroid/repo _site/release-index.json
+python .github/scripts/fdroid-verify.py live _site/fdroid/repo _site/release-index.json frontend/android/branding/cloud-phone-icon.png

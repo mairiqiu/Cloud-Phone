@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify both F-Droid index formats, public icon files, stable recommendations and APK identity."""
-import hashlib, json, pathlib, subprocess, sys, time, zipfile
+import hashlib, json, pathlib, re, subprocess, sys, time, zipfile
 
 APP = "com.yiyi.cloud_phone"
 ADDRESS = "https://mairiqiu.github.io/Cloud-Phone/fdroid/repo"
@@ -42,6 +42,28 @@ def indexes(repo):
 
 def icon_refs(v2):
     return v2["repo"]["icon"]["en-US"], v2["packages"][APP]["metadata"]["icon"]["en-US"]
+
+def select_icon_paths(v2, listing):
+    """Accept exactly both icon refs from the authenticated v2 index."""
+    repo_ref, app_ref = icon_refs(v2)
+    if listing.get("repoIcon") != repo_ref or listing.get("appIcon") != app_ref:
+        raise ValueError("Landing page icon references do not match signed index")
+    # F-Droid uses URL-safe base64 (including '=' padding) for metadata
+    # image names. Restrict to these known directories and PNG basenames;
+    # reject traversal, encoded separators, queries, fragments and newlines.
+    repo_path, app_path = repo_ref["name"], app_ref["name"]
+    if repo_path != "/icons/icon.png" or not isinstance(app_path, str) or not re.fullmatch(
+            rf"/{re.escape(APP)}/en-US/icon(?:_[A-Za-z0-9_-]+={{0,2}})?\.png", app_path):
+        raise ValueError("Unsafe or unexpected signed icon path")
+    return repo_path, app_path
+
+def icon_paths(repo, listing):
+    # The caller also verifies the entry.jar signer fingerprint. Check that
+    # its payload is signed before trusting any icon path named by the index.
+    verified = subprocess.check_output(["jarsigner", "-verify", "-verbose", str(repo/"entry.jar")], text=True)
+    assert any(line.strip().startswith("sm") and line.strip().endswith("entry.json") for line in verified.splitlines()), "Entry payload is not signed"
+    _, v2, _ = indexes(repo)
+    return select_icon_paths(v2, read(listing))
 
 def seed(work, apk_signer):
     old_entry = work/"old-entry.jar"
@@ -132,4 +154,5 @@ if __name__ == "__main__":
     if cmd == "seed": seed(pathlib.Path(args[0]),args[1])
     elif cmd == "local": local(*(pathlib.Path(x) for x in args))
     elif cmd == "live": live(*(pathlib.Path(x) for x in args))
-    else: raise SystemExit("Expected seed, local or live")
+    elif cmd == "icon-paths": print("\n".join(icon_paths(*(pathlib.Path(x) for x in args))))
+    else: raise SystemExit("Expected seed, local, live or icon-paths")
