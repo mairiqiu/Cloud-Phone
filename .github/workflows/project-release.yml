@@ -1,0 +1,243 @@
+name: Cloud-Phone release
+
+on:
+  push:
+    branches: [feature/remote-device-access]
+    paths:
+      - 'frontend/android/**'
+      - 'backend/source/scrcpy/**'
+      - 'tools/cloud-phone-adb/**'
+      - '.github/workflows/project-release.yml'
+      - '.github/scripts/build-fdroid-repo.sh'
+      - '.github/scripts/project-release.sh'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Project release version (x.y.z; must equal Android versionName)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-phone-project-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'mairiqiu/Cloud-Phone' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/remote-device-access')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      pages_ready: ${{ steps.pages.outputs.ready }}
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - name: Fetch exact source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Build and test Android companion release
+        working-directory: frontend/android
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testReleaseUnitTest :app:assembleRelease
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | sed -n '1p'
+      - name: Verify requested project version
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/android-version.txt"
+          grep -F "versionName='$RELEASE_VERSION'" "$RUNNER_TEMP/android-version.txt"
+      - name: Compile and test matching scrcpy Android server
+        working-directory: backend/source/scrcpy
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :server:testReleaseUnitTest :server:assembleRelease
+          output="$RUNNER_TEMP/cloud-phone-android-dist"
+          mkdir -p "$output"
+          apk=server/build/outputs/apk/release/server-release-unsigned.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/scrcpy-badging.txt"
+          python - "$apk" "$output" <<'PY'
+          import pathlib, re, shutil, sys, zipfile
+          apk = pathlib.Path(sys.argv[1])
+          output = pathlib.Path(sys.argv[2])
+          badging = (pathlib.Path(output.parent) / "scrcpy-badging.txt").read_text()
+          m = re.search(r"package: name='com\.genymobile\.scrcpy'.*versionName='([0-9]+\.[0-9]+\.[0-9]+)'", badging)
+          expected = re.search(r'SCRCPY_SERVER_VERSION\s*=\s*"([^"]+)"', pathlib.Path("../../node/src/config/scrcpy-paths.js").read_text())
+          assert m and expected and m[1] == expected[1], "scrcpy protocol version mismatch"
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+              assert any(b"Lcom/genymobile/scrcpy/ws/" in z.read(n) for n in z.namelist() if re.fullmatch(r"classes[0-9]*\.dex", n)), "Missing Cloud-Phone WebSocket extension"
+          shutil.copyfile(apk, output / f"scrcpy-server-android-{m[1]}.jar")
+          print("Compiled custom Android server " + m[1])
+          PY
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/cloud-phone-adb/go.mod
+          cache-dependency-path: tools/cloud-phone-adb/go.sum
+      - name: Test and build all six Go CLI platforms
+        working-directory: tools/cloud-phone-adb
+        run: |
+          set -euo pipefail
+          go test ./...
+          go vet ./...
+          output="$RUNNER_TEMP/cloud-phone-android-dist"
+          mkdir -p "$output"
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            name="cloud-phone-adb-$os-$arch"
+            work="$(mktemp -d)"
+            exe=cloud-phone-adb
+            if [[ "$os" == windows ]]; then exe="$exe.exe"; fi
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$work/$exe" .
+            cp README.md "$work/README.md"
+            if [[ "$os" == linux && "$arch" == amd64 ]]; then "$work/$exe" --help; fi
+            (cd "$work" && zip -q "$output/$name.zip" "$exe" README.md)
+          done
+      - name: Sign with existing dedicated release key
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        id: signing
+        shell: bash
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIGNING_KEYSTORE" && -z "$SIGNING_PASSWORD" ]]; then
+            echo "Release-signing secrets missing; refusing to publish." >&2
+            exit 1
+          fi
+          if [[ -z "$SIGNING_KEYSTORE" || -z "$SIGNING_PASSWORD" ]]; then
+            echo "Partial release-signing configuration; refusing to publish" >&2
+            exit 1
+          fi
+          umask 077
+          output="$RUNNER_TEMP/cloud-phone-android-dist"
+          mkdir -p "$output"
+          key="$(mktemp)"
+          aligned="$(mktemp --suffix=.apk)"
+          trap 'rm -f "$key" "$aligned"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$key"
+          unset SIGNING_KEYSTORE
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -P 16 -f 4 frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk "$aligned"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias cloudphone --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out "$output/cloud-phone-android.apk" "$aligned"
+          unset SIGNING_PASSWORD
+          "$tools/apksigner" verify --verbose --print-certs "$output/cloud-phone-android.apk" | tee "$output/CERTIFICATE.txt"
+          if grep -qi 'CN=Android Debug' "$output/CERTIFICATE.txt"; then
+            echo "Refusing debug signing" >&2
+            exit 1
+          fi
+          "$tools/zipalign" -c -P 16 4 "$output/cloud-phone-android.apk"
+          "$tools/aapt" dump badging "$output/cloud-phone-android.apk" > "$output/manifest.txt"
+          grep -q "^package: name='com.yiyi.cloud_phone'" "$output/manifest.txt"
+          if grep -q '^application-debuggable' "$output/manifest.txt"; then
+            echo "Refusing debuggable APK" >&2
+            exit 1
+          fi
+          cd "$output"
+          sha256sum cloud-phone-android.apk > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          python3 - <<'PY'
+          import json, pathlib, re, os
+          p = pathlib.Path("manifest.txt").read_text().splitlines()[0]
+          m = re.fullmatch(r"package: name='(com\.yiyi\.cloud_phone)' versionCode='([0-9]+)' versionName='([0-9]+\.[0-9]+\.[0-9]+)'.*", p)
+          if not m: raise SystemExit("Invalid package or release version")
+          signer = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([A-Fa-f0-9]{64})", pathlib.Path("CERTIFICATE.txt").read_text())
+          if len(signer) != 1: raise SystemExit("Expected one stable signing certificate")
+          sha = pathlib.Path("SHA256SUMS.txt").read_text().split()[0]
+          manifest = {"schemaVersion": 1, "sourceSha": os.environ["GITHUB_SHA"], "packageName": m[1], "versionCode": int(m[2]),
+                      "versionName": m[3], "apkAsset": "cloud-phone-android.apk",
+                      "sha256": sha, "signerSha256": signer[0].lower()}
+          pathlib.Path("android-release.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
+          PY
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+
+      - name: Prepare single verified project release
+        if: steps.signing.outputs.signed == 'true'
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash .github/scripts/project-release.sh prepare
+      - name: Set up Python for F-Droid repository
+        if: steps.signing.outputs.signed == 'true' && vars.FDROID_PAGES_ENABLED == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install F-Droid repository index tools
+        if: steps.signing.outputs.signed == 'true' && vars.FDROID_PAGES_ENABLED == 'true'
+        run: python -m pip install 'fdroidserver==2.4.6' Pillow 'qrcode[pil]==8.2'
+      - name: Build and verify signed F-Droid repository
+        if: steps.signing.outputs.signed == 'true' && vars.FDROID_PAGES_ENABLED == 'true'
+        id: pages
+        env:
+          REPO_KEYSTORE: ${{ secrets.FDROID_REPO_KEYSTORE_B64 }}
+          REPO_PASSWORD: ${{ secrets.FDROID_REPO_KEYSTORE_PASSWORD }}
+        run: |
+          bash .github/scripts/build-fdroid-repo.sh
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Upload static Pages artifact
+        if: steps.pages.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Publish one verified project release
+        if: steps.signing.outputs.signed == 'true'
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash .github/scripts/project-release.sh publish
+
+  deploy-fdroid-pages:
+    needs: build
+    if: needs.build.outputs.published == 'true' && needs.build.outputs.pages_ready == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy signed F-Droid index and APKs
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  retain-five:
+    needs: [build, deploy-fdroid-pages]
+    if: needs.build.outputs.published == 'true' && needs.deploy-fdroid-pages.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch exact source archive
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
+      - name: Retain five latest stable releases (never delete Git tags)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash .github/scripts/project-release.sh retain

@@ -1,7 +1,7 @@
 Name: Cloud-Phone
 Summary: Self-hosted remote phone management
 Description: |
-  Android companion app for the Cloud-Phone fork. Connects to your own
+  Android companion app for Cloud-Phone. Connects to your own
   Cloud-Phone server to manage devices.
 WebSite: https://github.com/mairiqiu/Cloud-Phone
 SourceCode: https://github.com/mairiqiu/Cloud-Phone
