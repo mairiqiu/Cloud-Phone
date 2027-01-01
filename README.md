@@ -28,7 +28,10 @@
 **本 Fork 开发分支：`feature/remote-device-access`**。新增功能的架构、模块、接口、构建、测试与维护交接统一见 [远程设备访问文档](docs/remote-device-access.md)。
 
 - [Go ADB CLI 使用与构建](tools/cloud-phone-adb/README.md)：已有 HTTPS 入口上的 WSS 中继、登录与设备列表；[下载 Windows / Linux / macOS 版本](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-adb-v0.1.0)。
-- [Android 正式 APK 与 F-Droid 自有仓库](docs/android-fork-release.md)：本 Fork 签名、GitHub Actions 构建及 GitHub Pages 更新源。
+- **Android 正式客户端与更新**：[下载本 Fork 正式 APK](https://github.com/mairiqiu/Cloud-Phone/releases/tag/cloud-phone-android-v1.29.1-fork.1) · [F-Droid 自有仓库部署及使用说明](docs/android-fork-release.md)。
+  1. F-Droid 打开「设置 → 软件仓库 → 添加仓库」，使用本 Fork 的 [Pages 仓库入口](https://mairiqiu.github.io/Cloud-Phone/) （首次成功部署后才可用），复制页面上包含签名指纹的完整地址，不使用 GitHub Releases 链接作为仓库源。
+  2. 刷新索引，搜索 Cloud-Phone，安装正式签名 APK。若已安装其他签名的上游版本，须先自行备份数据、处理签名冲突；不要直接卸载而未备份。
+  3. 后续发布更高 `versionCode` 时，F-Droid 刷新即可检查更新；保持原 APK 和仓库索引签名钥匙。应用内不重复实现自动更新。
 - [远程 MCP](docs/remote-mcp.md)：Streamable HTTP / Bearer Key、设备白名单、只读与显式授权的六项工具。
 - [无线 ADB 自动重连](docs/adb-auto-reconnect.md)：动态端口优先 mDNS，指定设备高端口发现**默认关闭**。
 - [原生 ADB / scrcpy / QtScrcpy 的 SSH 转发](docs/remote-adb.md)：另选的可信管理员方案，不等于 WSS 中继。
