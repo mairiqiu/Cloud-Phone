@@ -4,7 +4,7 @@
 
 **Manage real Android devices in the browser: cast, control, files, apps, and shell — plus an Android companion app for the gallery and fullscreen cast on your phone.**
 
-Current version: **v1.30.0** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
+Current version: **v1.30.1** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
 
 [中文](README.md) · **English**
 
@@ -34,6 +34,9 @@ Add it (or scan this QR code) in F-Droid Settings → Repositories, refresh and 
 ---
 
 ## Remote physical-device access
+
+- [Android network profiles](docs/android-network-profiles.md): LAN/external HTTPS, automatic or manual selection and independent authentication.
+- [Explicit HTTPS certificate trust](docs/android-fork-release.md): verify the server certificate fingerprint, without disabling TLS verification.
 
 - [Scoped ADB-over-WSS CLI](tools/cloud-phone-adb/README.md)
 - [Remote MCP (Streamable HTTP)](docs/remote-mcp.md)

@@ -4,7 +4,7 @@
 
 **用浏览器连真机：投屏、触控、文件、应用、终端，都在一个页面里；另有 Android 伴侣 App，在手机上管理设备与全屏投屏。**
 
-当前版本：**v1.30.0** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
+当前版本：**v1.30.1** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
 
 [English](README.EN.md) · **中文**
 
@@ -57,6 +57,9 @@ https://mairiqiu.github.io/Cloud-Phone/fdroid/repo?fingerprint=b29a8c945056a2c31
 ---
 
 ## 远程真机访问
+
+- [Android 内外网双地址](docs/android-network-profiles.md)：支持自动选择、仅内网、仅外网及旧单地址模式；各入口独立认证。
+- [Android 自签名 HTTPS 证书信任](docs/android-fork-release.md)：核对服务器证书指纹后显式信任，不关闭证书校验。
 
 - [Go CLI 使用与构建](tools/cloud-phone-adb/README.md)：登录、会话、设备列表及现有 HTTPS 入口上的 WSS 中继。
 - [远程 MCP](docs/remote-mcp.md)：Streamable HTTP / Bearer Key、设备白名单、只读与显式授权工具。
