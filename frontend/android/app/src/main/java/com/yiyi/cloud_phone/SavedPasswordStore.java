@@ -14,7 +14,7 @@ final class SavedPasswordStore {
     }
 
     static String serverKey(String host, int port) {
-        return host.trim().toLowerCase() + ":" + port;
+        return ServerUrl.httpBase(host.trim().toLowerCase(java.util.Locale.ROOT), port);
     }
 
     static void save(Context context, String host, int port, String password) {

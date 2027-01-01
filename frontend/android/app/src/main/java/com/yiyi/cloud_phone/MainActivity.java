@@ -66,9 +66,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (CookieHandler.getDefault() == null) {
-            CookieHandler.setDefault(new CookieManager());
-        }
+        RoutePrefs.bindCookies(this);
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
@@ -82,7 +80,6 @@ public class MainActivity extends AppCompatActivity {
         bindEvents();
         loadServerConfig();
         if (getIntent().getBooleanExtra(EXTRA_MANAGE_SERVER, false)) {
-            SessionKeyStore.clear(this);
             forceServerSettingsMode(getString(R.string.settings_change_server_intro));
             return;
         }
@@ -110,6 +107,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void bindEvents() {
+        findViewById(R.id.buttonRouteProfiles).setOnClickListener(v -> {
+            // Invalidate any in-flight profile probe before the user edits addresses.
+            ++connectionAttempt;
+            String current = RoutePrefs.active(this);
+            new RouteDialog(this, networkExecutor, () -> {
+                loadServerConfig();
+                forceServerSettingsMode(getString(R.string.server_status_checking));
+                if (RoutePrefs.mode(this) != RoutePolicy.Mode.SINGLE) checkServerAndContinue();
+            }).show(current.startsWith("https://") ? current : "");
+        });
         findViewById(R.id.buttonSaveServer).setOnClickListener(v -> {
             if (!saveServerConfigFromInput()) {
                 return;
@@ -132,6 +139,12 @@ public class MainActivity extends AppCompatActivity {
         ServerUrl.setEndpointScheme(host, port, scheme);
         editServerHost.setText(ServerUrl.isHttps() ? "https://" + host : host);
         editServerPort.setText(String.valueOf(port));
+        boolean dual = RoutePrefs.mode(this) != RoutePolicy.Mode.SINGLE;
+        findViewById(R.id.serverHostLayout).setVisibility(dual ? View.GONE : View.VISIBLE);
+        findViewById(R.id.serverPortLayout).setVisibility(dual ? View.GONE : View.VISIBLE);
+        findViewById(R.id.buttonSaveServer).setVisibility(dual ? View.GONE : View.VISIBLE);
+        ((MaterialButton) findViewById(R.id.buttonRouteProfiles)).setText(dual
+                ? "内外网连接设置 · " + RoutePrefs.modeLabel(this) : "配置内外网双地址");
     }
 
     private boolean saveServerConfigFromInput() {
@@ -170,6 +183,7 @@ public class MainActivity extends AppCompatActivity {
                 .apply();
         // 协议变化会让已保存的 Cookie 失效（域相同但 Secure 语义不同），一并清掉
         ServerUrl.setEndpointScheme(host, port, split.scheme);
+        RoutePrefs.bindCookies(this);
         if (!previousHost.isEmpty()
                 && (!previousHost.equals(host) || previousPort != port
                         || !previousScheme.equals(split.scheme))) {
@@ -195,6 +209,38 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void checkServerAndContinue() {
+        if (RoutePrefs.mode(this) == RoutePolicy.Mode.SINGLE) { checkSingleServer(); return; }
+        final RoutePolicy profiles;
+        try { profiles = RoutePrefs.read(this); }
+        catch (IllegalArgumentException ex) { forceServerSettingsMode(ex.getMessage()); return; }
+        final int attempt = ++connectionAttempt;
+        final long net = RoutePrefs.network(this);
+        textServerStatus.setText("正在检测 · " + RoutePrefs.modeLabel(this));
+        networkExecutor.execute(() -> {
+            RoutePolicy.Result result = profiles.select(RouteProbe::check);
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed() || attempt != connectionAttempt) return;
+                if (profiles.mode == RoutePolicy.Mode.AUTO && net != RoutePrefs.network(this)) {
+                    checkServerAndContinue(); return;
+                }
+                if (result.failure != null && !ServerTls.isTlsFailure(result.failure)) {
+                    String used = result.origin.equals(profiles.external) ? "外网" : "内网";
+                    forceServerSettingsMode(used + "连接失败：" + result.failure.getMessage());
+                    return;
+                }
+                RoutePrefs.activate(this, result.origin);
+                loadServerConfig();
+                RoutePrefs.checked(net);
+                if (result.failure == null) beginAuthFlow(result.origin.getHost(), result.origin.getPort());
+                else {
+                    ServerEndpoint endpoint = readServerEndpoint();
+                    if (endpoint != null) networkExecutor.execute(() -> inspectFailedTls(endpoint, attempt));
+                }
+            });
+        });
+    }
+
+    private void checkSingleServer() {
         ServerEndpoint endpoint = readServerEndpoint();
         if (endpoint == null) return;
         ServerUrl.setEndpointScheme(endpoint.host, endpoint.port, endpoint.scheme);
@@ -344,7 +390,7 @@ public class MainActivity extends AppCompatActivity {
     private void beginAuthFlow(String host, int port) {
         serverPanel.setVisibility(View.GONE);
         authContainer.setVisibility(View.VISIBLE);
-        textServerStatus.setText(getString(R.string.server_status_online));
+        textServerStatus.setText(getString(R.string.server_status_online) + " · " + RoutePrefs.activeLabel(this));
         hideAuthPanels();
         setAuthLoading(true);
 
@@ -497,7 +543,7 @@ public class MainActivity extends AppCompatActivity {
                             endpoint.port,
                             nextPassword
                     );
-                    SessionKeyStore.save(MainActivity.this, result.encryptionKey);
+                    SessionKeyStore.save(MainActivity.this, endpoint.host, endpoint.port, result.encryptionKey);
                     toast(getString(R.string.auth_message_setup_success));
                     openConsole();
                 });
@@ -539,7 +585,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (result.authenticated) {
             SavedPasswordStore.save(this, host, port, password);
-            SessionKeyStore.save(this, result.encryptionKey);
+            SessionKeyStore.save(this, host, port, result.encryptionKey);
             editLoginPassword.setText("");
             openConsole();
             return;

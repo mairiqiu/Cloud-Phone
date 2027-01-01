@@ -267,14 +267,7 @@ public class SettingsFragment extends Fragment {
     }
 
     private void openServerManager() {
-        SessionKeyStore.clear(requireContext());
-        if (endpoint != null && endpoint.isValid()) {
-            SavedPasswordStore.clear(requireContext(), endpoint.host, endpoint.port);
-        }
-        CookieHandler handler = CookieHandler.getDefault();
-        if (handler instanceof CookieManager) {
-            ((CookieManager) handler).getCookieStore().removeAll();
-        }
+        // Viewing/testing a second endpoint must not sign the user out of the first one.
         Intent intent = new Intent(requireContext(), MainActivity.class);
         intent.putExtra(MainActivity.EXTRA_MANAGE_SERVER, true);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -290,7 +283,7 @@ public class SettingsFragment extends Fragment {
             textServerEndpoint.setText(R.string.settings_server_missing);
             return;
         }
-        textServerEndpoint.setText(endpoint.label());
+        textServerEndpoint.setText(RoutePrefs.activeLabel(requireContext()));
     }
 
     private int parseInterval(TextInputEditText input, int fallback) {

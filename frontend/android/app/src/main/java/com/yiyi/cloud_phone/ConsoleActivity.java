@@ -61,6 +61,49 @@ public class ConsoleActivity extends AppCompatActivity {
         }
     }
 
+    // Switch only from the idle device-list entry point. Never replay a touch, terminal
+    // command, upload or cast against a second endpoint while an operation is active.
+    private boolean resumed;
+    private boolean routing;
+    private int selectedTab;
+    private android.net.ConnectivityManager.NetworkCallback networkCallback;
+    private final android.os.Handler routeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable checkRoute = () -> {
+        if (!resumed || routing || selectedTab != R.id.nav_devices || isFinishing() || isDestroyed()
+                || !RoutePrefs.needsCheck(this) || RoutePrefs.network(this) == -1) return;
+        routing = true;
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+    };
+
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (RoutePrefs.mode(this) != RoutePolicy.Mode.AUTO || isFinishing()) return;
+        android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+        if (cm == null) return;
+        networkCallback = new android.net.ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(android.net.Network network) { scheduleRouteCheck(); }
+        };
+        cm.registerDefaultNetworkCallback(networkCallback, routeHandler);
+        scheduleRouteCheck();
+    }
+
+    private void scheduleRouteCheck() {
+        routeHandler.removeCallbacks(checkRoute);
+        routeHandler.postDelayed(checkRoute, 650L);
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        routeHandler.removeCallbacks(checkRoute);
+        android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+        if (networkCallback != null && cm != null) cm.unregisterNetworkCallback(networkCallback);
+        networkCallback = null;
+        super.onPause();
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
@@ -69,6 +112,8 @@ public class ConsoleActivity extends AppCompatActivity {
     }
 
     private void showTab(int itemId) {
+        selectedTab = itemId;
+        if (resumed && RoutePrefs.mode(this) == RoutePolicy.Mode.AUTO) scheduleRouteCheck();
         Fragment fragment;
         if (itemId == R.id.nav_settings) {
             fragment = new SettingsFragment();

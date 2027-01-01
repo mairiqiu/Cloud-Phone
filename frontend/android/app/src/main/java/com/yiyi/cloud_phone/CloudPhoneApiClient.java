@@ -358,7 +358,7 @@ public final class CloudPhoneApiClient {
             String method,
             JSONObject plainBody
     ) throws Exception {
-        String sessionKey = SessionKeyStore.load(context);
+        String sessionKey = SessionKeyStore.load(context, host, port);
         if (sessionKey.isEmpty()) {
             throw new IOException("missing_session_key");
         }
@@ -418,7 +418,7 @@ public final class CloudPhoneApiClient {
     public static byte[] requestProtectedRaw(
             Context context, String host, int port, String path
     ) throws Exception {
-        String sessionKey = SessionKeyStore.load(context);
+        String sessionKey = SessionKeyStore.load(context, host, port);
         if (sessionKey.isEmpty()) throw new IOException("missing_session_key");
         byte[] keyBytes = ApiCrypto.keyFromBase64(sessionKey);
         HttpURLConnection conn = null;
@@ -465,7 +465,7 @@ public final class CloudPhoneApiClient {
     public static JSONObject requestProtectedUploadJson(
             Context context, String host, int port, String path, InputStream bodyStream, String devicePath
     ) throws Exception {
-        String sessionKey = SessionKeyStore.load(context);
+        String sessionKey = SessionKeyStore.load(context, host, port);
         if (sessionKey.isEmpty()) throw new IOException("missing_session_key");
         byte[] keyBytes = ApiCrypto.keyFromBase64(sessionKey);
 

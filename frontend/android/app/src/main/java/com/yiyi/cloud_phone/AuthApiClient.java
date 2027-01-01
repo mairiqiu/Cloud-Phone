@@ -63,7 +63,7 @@ final class AuthApiClient {
     SessionStatus fetchSession(Context context, String host, int port) throws Exception {
         JSONObject body = requestJson(host, port, "/api/auth/session", "GET", null);
         if (body.optBoolean("encrypted")) {
-            body = decryptSessionOrWire(context, body);
+            body = decryptSessionOrWire(context, host, port, body);
         }
         String expiresAt = body.optString("sessionExpiresAt", "");
         if (expiresAt.isEmpty() && !body.isNull("sessionExpiresAt")) {
@@ -120,7 +120,7 @@ final class AuthApiClient {
         requestBody.put("currentPassword", currentPassword);
         requestBody.put("nextPassword", nextPassword);
 
-        String sessionKey = SessionKeyStore.load(context);
+        String sessionKey = SessionKeyStore.load(context, host, port);
         JSONObject envelopeRequest;
         boolean bootstrap;
         if (sessionKey != null && !sessionKey.isEmpty()) {
@@ -172,8 +172,8 @@ final class AuthApiClient {
         return new AuthResult(false, false, false, false, message, "");
     }
 
-    private JSONObject decryptSessionOrWire(Context context, JSONObject envelope) throws Exception {
-        String sessionKey = SessionKeyStore.load(context);
+    private JSONObject decryptSessionOrWire(Context context, String host, int port, JSONObject envelope) throws Exception {
+        String sessionKey = SessionKeyStore.load(context, host, port);
         if (sessionKey != null && !sessionKey.isEmpty()) {
             try {
                 return ApiCrypto.decryptPayload(envelope, ApiCrypto.keyFromBase64(sessionKey));

@@ -13,32 +13,28 @@ final class SessionKeyStore {
     private SessionKeyStore() {
     }
 
-    static void save(Context context, String base64Key) {
-        if (base64Key == null || base64Key.isEmpty()) {
-            clear(context);
-            return;
-        }
+    // The unscoped v1.30.0 key is deliberately never used at another origin.
+    static void save(Context context, String host, int port, String key) {
+        String slot = KEY_SESSION + ":" + ServerUrl.httpBase(host, port).toLowerCase(java.util.Locale.ROOT);
         try {
-            prefs(context).edit().putString(KEY_SESSION, base64Key).apply();
-        } catch (Exception error) {
-            // Ignore secure storage failures.
-        }
+            SharedPreferences.Editor editor = prefs(context).edit().remove(KEY_SESSION);
+            if (key == null || key.isEmpty()) editor.remove(slot); else editor.putString(slot, key);
+            editor.apply();
+        } catch (Exception error) { android.util.Log.w("CloudPhone", "Unable to save endpoint session key"); }
     }
 
-    static String load(Context context) {
-        try {
-            return prefs(context).getString(KEY_SESSION, "");
-        } catch (Exception error) {
-            return "";
-        }
+    static String load(Context context) { return readAt(context, RoutePrefs.active(context)); }
+    static String load(Context context, String host, int port) {
+        return readAt(context, ServerUrl.httpBase(host, port).toLowerCase(java.util.Locale.ROOT));
+    }
+    private static String readAt(Context context, String origin) {
+        try { return prefs(context).getString(KEY_SESSION + ":" + origin, ""); }
+        catch (Exception error) { return ""; }
     }
 
     static void clear(Context context) {
-        try {
-            prefs(context).edit().remove(KEY_SESSION).apply();
-        } catch (Exception error) {
-            // Ignore.
-        }
+        try { prefs(context).edit().remove(KEY_SESSION).remove(KEY_SESSION + ":" + RoutePrefs.active(context)).apply(); }
+        catch (Exception error) { android.util.Log.w("CloudPhone", "Unable to clear endpoint session key"); }
     }
 
     private static SharedPreferences prefs(Context context) throws Exception {

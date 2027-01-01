@@ -100,7 +100,7 @@ public class ChangePasswordBottomSheet extends BottomSheetDialogFragment {
                 }
                 String encryptionKey = body.optString("encryptionKey", "");
                 if (!encryptionKey.isEmpty()) {
-                    SessionKeyStore.save(requireContext().getApplicationContext(), encryptionKey);
+                    SessionKeyStore.save(requireContext().getApplicationContext(), endpoint.host, endpoint.port, encryptionKey);
                 }
                 SavedPasswordStore.save(
                         requireContext().getApplicationContext(),

@@ -81,6 +81,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
+                    android:id="@+id/serverHostLayout"
                     android:hint="@string/server_host_label"
                     app:placeholderText="@string/server_host_hint">
 
@@ -98,6 +99,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:id="@+id/serverPortLayout"
                     android:hint="@string/server_port_label"
                     app:placeholderText="@string/server_port_hint">
 
@@ -109,6 +111,14 @@
                         android:maxLines="1"
                         android:textColor="@color/auth_text_primary" />
                 </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonRouteProfiles"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="配置内外网双地址" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonSaveServer"

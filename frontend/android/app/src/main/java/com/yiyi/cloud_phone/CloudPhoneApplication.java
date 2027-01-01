@@ -16,6 +16,7 @@ public class CloudPhoneApplication extends Application {
         ServerUrl.setEndpointScheme(prefs.getString("server_host", LanServerDefaults.defaultHost()),
                 prefs.getInt("server_port", LanServerDefaults.DEFAULT_PORT),
                 prefs.getString("server_scheme", ServerUrl.SCHEME_HTTP));
+        RoutePrefs.bindCookies(this);
         AppThemeStore.applySaved(this);
         AppLocaleStore.applySaved(this);
     }
