@@ -36,8 +36,6 @@ export default {
     back: "戻る",
   },
   sidebar: {
-    openMenu: "メニューを開く",
-    closeMenu: "メニューを閉じる",
     brandTitle: "デバイスコンソール",
     navLabel: "メインナビゲーション",
     devices: "デバイス",

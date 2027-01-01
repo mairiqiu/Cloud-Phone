@@ -36,8 +36,6 @@ export default {
     back: "返回",
   },
   sidebar: {
-    openMenu: "打开菜单",
-    closeMenu: "关闭菜单",
     brandTitle: "设备控制台",
     navLabel: "主导航",
     devices: "设备",

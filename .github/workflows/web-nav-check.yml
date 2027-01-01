@@ -1,0 +1,32 @@
+name: Web responsive navigation
+on:
+  push:
+    branches: [fix/mobile-bottom-nav]
+    paths: ['frontend/web/**', '.github/workflows/web-nav-check.yml']
+  pull_request:
+    branches: [main]
+    paths: ['frontend/web/**', '.github/workflows/web-nav-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact public source without submodules
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Build and test all five destinations using fixture APIs
+        working-directory: frontend/web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npm install --prefix "$RUNNER_TEMP/navtest" --ignore-scripts --no-audit --no-fund playwright-core@1.66.0
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/navtest/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/nav-shots" node tests/mobile-bottom-nav.browser.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: responsive-navigation
+          path: ${{ runner.temp }}/nav-shots/*.png

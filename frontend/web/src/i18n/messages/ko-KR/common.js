@@ -36,8 +36,6 @@ export default {
     back: "뒤로",
   },
   sidebar: {
-    openMenu: "메뉴 열기",
-    closeMenu: "메뉴 닫기",
     brandTitle: "기기 콘솔",
     navLabel: "주 메뉴",
     devices: "기기",

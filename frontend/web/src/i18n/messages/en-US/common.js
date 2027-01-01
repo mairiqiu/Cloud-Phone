@@ -36,8 +36,6 @@ export default {
     back: "Back",
   },
   sidebar: {
-    openMenu: "Open menu",
-    closeMenu: "Close menu",
     brandTitle: "Device console",
     navLabel: "Main navigation",
     devices: "Devices",
