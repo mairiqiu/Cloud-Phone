@@ -5,7 +5,7 @@ Cloud-Phone includes an opt-in Android MCP endpoint, with no separate service or
 ## 管理后台
 
 1. Open Cloud-Phone over trusted HTTPS and sign in as administrator.
-2. Open **MCP** in the sidebar (mobile: bottom navigation).
+2. Open **MCP** in the sidebar (narrow screens: use the top-left navigation drawer).
 3. Enable remote MCP if needed. The switch defaults to off and is persisted.
 4. Name a key and select the exact online Android devices it may access. The server verifies their Android ID and binds its SHA-256 hash; it does not preserve or expose the raw ID. Default is read-only; control also requires strict control leases configured by the operator.
 5. Copy the generated key or client JSON, then hide the key. It is shown only once. Existing keys survive backend restart; rotate to replace a key or revoke to delete it. Disable the service to immediately reject new requests without destroying keys.
