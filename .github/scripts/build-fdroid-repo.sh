@@ -16,6 +16,9 @@ unset REPO_KEYSTORE
 cp "$dist"/com.yiyi.cloud_phone_*.apk "$work/repo/"
 cp "$root/frontend/android/fdroid/com.yiyi.cloud_phone.yml" "$work/metadata/"
 artwork="$root/frontend/android/branding/cloud-phone-icon.png"
+# fdroidserver reads repo_icon relative to its configuration/work directory;
+# placing only repo/icons/icon.png makes it generate a QR placeholder.
+cp "$artwork" "$work/icon.png"
 cp "$artwork" "$work/repo/icons/icon.png"
 mkdir -p "$work/metadata/com.yiyi.cloud_phone/en-US/images"
 cp "$artwork" "$work/metadata/com.yiyi.cloud_phone/en-US/images/icon.png"
