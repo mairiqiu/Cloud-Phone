@@ -76,6 +76,19 @@ public final class AnnexBH264Decoder {
         codecHandler.post(() -> handlePacket(copy));
     }
 
+    /** Stop one stream without shutting down the codec looper used by the next cast. */
+    public void resetStream() {
+        codecHandler.post(() -> {
+            releaseCodecInternal();
+            buffer = null;
+            bufferedSps = false;
+            bufferedPps = false;
+            hadIdr = false;
+            timestampUs = 0;
+            lastError = "";
+        });
+    }
+
     public void release() {
         codecHandler.post(this::releaseCodecInternal);
         codecThread.quitSafely();

@@ -1,5 +1,8 @@
 package com.yiyi.cloud_phone;
 
+import android.app.Activity;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -58,7 +61,51 @@ public class MirrorSurfaceTest {
             intent.putExtra(CastFullscreenActivity.EXTRA_STREAM_PARAMS,
                 CastPayloadBuilder.streamParamsFromPayload(new JSONObject()));
         }
-        try (ActivityScenario<CastFullscreenActivity> screen = ActivityScenario.launch(intent)) {
+        try {
+            if (handoff) {
+                try (ActivityScenario<CastFullscreenActivity> screen = ActivityScenario.launch(intent)) {
+                    assertLimeFrame(screen,app);
+                    screen.onActivity(a -> a.onBackPressed());
+                }
+            } else {
+                Intent workspace = new Intent(app, DeviceWorkspaceActivity.class)
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_SERIAL,"mirror-fixture")
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_DISPLAY_NAME,"Test pattern")
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_CONNECTED,true)
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_SDK,30)
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_PLATFORM,"android")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try (ActivityScenario<DeviceWorkspaceActivity> screen=ActivityScenario.launch(workspace)) {
+                    screen.onActivity(a -> assertTrue(a.findViewById(R.id.buttonStartCast).performClick()));
+                    assertLimeFrame(screen,app);
+                    screen.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+                    AtomicBoolean landscape = new AtomicBoolean();
+                    long limit=SystemClock.elapsedRealtime()+10000;
+                    while (!landscape.get() && SystemClock.elapsedRealtime()<limit) {
+                        screen.onActivity(a -> landscape.set(a.getResources().getConfiguration().orientation ==
+                                Configuration.ORIENTATION_LANDSCAPE));
+                        SystemClock.sleep(100);
+                    }
+                    assertTrue("Device viewport rotated",landscape.get());
+                    assertLimeFrame(screen,app);
+                    screen.onActivity(a -> {
+                        a.onBackPressed(); // Back stops an active workspace cast; the page stays open.
+                        assertFalse(a.isFinishing());
+                        assertEquals(a.getString(R.string.workspace_start_cast),
+                                ((TextView)a.findViewById(R.id.buttonStartCast)).getText().toString());
+                        assertTrue(a.findViewById(R.id.buttonStartCast).performClick());
+                    });
+                    assertLimeFrame(screen,app);
+                    screen.onActivity(a -> a.onBackPressed());
+                }
+            }
+        } finally {
+            SessionKeyStore.clear(app,host,port);
+            ServerTls.forget(host,port);
+        }
+    }
+
+    private <T extends Activity> void assertLimeFrame(ActivityScenario<T> screen, Context app) {
             AtomicBoolean green = new AtomicBoolean();
             AtomicReference<String> phase = new AtomicReference<>("");
             long deadline=SystemClock.elapsedRealtime()+20000;
@@ -81,10 +128,5 @@ public class MirrorSurfaceTest {
             String startup=phase.get();
             assertTrue("WSS must have opened", startup.contains(app.getString(R.string.cast_log_ws_open)));
             assertTrue("Server init must arrive", startup.contains(app.getString(R.string.cast_log_initial_info)));
-            screen.onActivity(a->a.onBackPressed());
-        } finally {
-            SessionKeyStore.clear(app,host,port);
-            ServerTls.forget(host,port);
-        }
     }
 }

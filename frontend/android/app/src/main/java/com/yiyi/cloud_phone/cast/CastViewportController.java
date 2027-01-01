@@ -242,7 +242,7 @@ public final class CastViewportController {
 
     public void stopCast() {
         webSocketSession.close();
-        decoder.release();
+        decoder.resetStream();
         if (backendActive) {
             CastSessionController.stop(
                     host.activity(),
@@ -433,7 +433,7 @@ public final class CastViewportController {
     }
 
     private void onFirstFrameRendered() {
-        if (streamReady) {
+        if (!backendActive || streamReady) {
             return;
         }
         streamReady = true;
