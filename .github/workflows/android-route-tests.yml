@@ -30,7 +30,15 @@ jobs:
           "$sdk/sdkmanager" 'platform-tools' 'system-images;android-30;google_apis;x86_64' 'emulator'
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           df -h "$HOME"
-          "$sdk/avdmanager" create avd -n routecheck -k 'system-images;android-30;google_apis;x86_64' --device pixel_2 --force </dev/null
+          export ANDROID_USER_HOME="$RUNNER_TEMP/test-android-user-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$sdk/avdmanager" create avd -n routecheck -k 'system-images;android-30;google_apis;x86_64' --device pixel_2 --force --path "$ANDROID_AVD_HOME/routecheck.avd"
+          test -s "$ANDROID_AVD_HOME/routecheck.avd/config.ini"
+          # Different command-line tools historically place the AVD pointer in different homes.
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-30\n' "$ANDROID_AVD_HOME/routecheck.avd" > "$ANDROID_AVD_HOME/routecheck.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx routecheck
           # The ephemeral hosted runner only needs a small test phone.
           export ANDROID_SERIAL=emulator-5554
           emu="$ANDROID_HOME/emulator/emulator"
@@ -45,6 +53,10 @@ jobs:
             (( SECONDS < deadline )) || { echo 'Test emulator boot timeout'; exit 1; }
             sleep 2
           done
+          adb -s "$ANDROID_SERIAL" shell settings put system screen_off_timeout 1800000
+          adb -s "$ANDROID_SERIAL" shell svc power stayon true
+          adb -s "$ANDROID_SERIAL" shell input keyevent KEYCODE_WAKEUP
+          adb -s "$ANDROID_SERIAL" shell wm dismiss-keyguard
           adb -s "$ANDROID_SERIAL" shell input keyevent 82
           for key in window_animation_scale transition_animation_scale animator_duration_scale; do adb -s "$ANDROID_SERIAL" shell settings put global "$key" 0; done
           bash scripts/test-android-routing.sh
