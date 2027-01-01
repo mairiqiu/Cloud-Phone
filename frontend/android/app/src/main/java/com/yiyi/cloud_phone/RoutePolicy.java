@@ -65,7 +65,8 @@ final class RoutePolicy {
         for (int n = 0; e != null && n < 12; n++, e = e.getCause()) {
             if (e instanceof SSLException || e instanceof CertificateException) return false;
             if (e instanceof ConnectException || e instanceof NoRouteToHostException ||
-                    e instanceof UnknownHostException || e instanceof SocketTimeoutException) transport = true;
+                    e instanceof UnknownHostException || e instanceof SocketTimeoutException ||
+                    (e instanceof java.io.InterruptedIOException && "timeout".equals(e.getMessage()))) transport = true;
         }
         return transport;
     }

@@ -250,6 +250,7 @@ public class SettingsFragment extends Fragment {
                 if (!isAdded()) {
                     return;
                 }
+                RoutePrefs.clearConfiguredLogins(requireContext());
                 SessionKeyStore.clear(requireContext());
                 if (endpoint != null) {
                     SavedPasswordStore.clear(requireContext(), endpoint.host, endpoint.port);

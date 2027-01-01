@@ -27,12 +27,25 @@ final class RoutePrefs {
     static RoutePolicy read(Context c) { return new RoutePolicy(mode(c), local(c), external(c)); }
 
     static void save(Context c, RoutePolicy.Mode m, String local, String external) {
+        SharedPreferences settings = prefs(c);
+        SharedPreferences.Editor editor = settings.edit().putString(MODE, m.name());
         if (m == RoutePolicy.Mode.SINGLE) {
-            prefs(c).edit().putString(MODE, m.name()).apply(); return;
+            if (mode(c) != RoutePolicy.Mode.SINGLE) {
+                editor.putString("server_host", settings.getString("single_route_host", ""))
+                        .putString("server_scheme", settings.getString("single_route_scheme", "http"))
+                        .putInt("server_port", settings.getInt("single_route_port", LanServerDefaults.DEFAULT_PORT));
+            }
+            editor.apply();
+            bindCookies(c);
+            return;
         }
         RoutePolicy p = new RoutePolicy(m, local, external);
-        prefs(c).edit().putString(MODE, m.name()).putString(LOCAL, p.local.toString())
-                .putString(EXTERNAL, p.external.toString()).apply();
+        if (mode(c) == RoutePolicy.Mode.SINGLE) {
+            editor.putString("single_route_host", settings.getString("server_host", ""))
+                    .putString("single_route_scheme", settings.getString("server_scheme", "http"))
+                    .putInt("single_route_port", settings.getInt("server_port", LanServerDefaults.DEFAULT_PORT));
+        }
+        editor.putString(LOCAL, p.local.toString()).putString(EXTERNAL, p.external.toString()).apply();
     }
 
     static String active(Context c) {
@@ -70,6 +83,18 @@ final class RoutePrefs {
     static void checked(long network) { evaluatedNetwork = network; }
     static boolean needsCheck(Context c) {
         return mode(c) == RoutePolicy.Mode.AUTO && evaluatedNetwork != network(c);
+    }
+
+    static void clearConfiguredLogins(Context c) {
+        // A logout must not silently sign back in through the other saved route.
+        for (String raw : new String[]{local(c), external(c)}) {
+            if (raw.isEmpty()) continue;
+            try {
+                String origin = RoutePolicy.origin(raw).toString();
+                SessionKeyStore.clearAt(c, origin);
+                SavedPasswordStore.clearAt(c, origin);
+            } catch (IllegalArgumentException e) { android.util.Log.w("CloudPhone", "Invalid saved route skipped during logout"); }
+        }
     }
 
     static String modeLabel(Context c) {

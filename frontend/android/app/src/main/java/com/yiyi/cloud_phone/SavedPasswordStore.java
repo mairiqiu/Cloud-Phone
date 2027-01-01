@@ -30,15 +30,20 @@ final class SavedPasswordStore {
 
     static String load(Context context, String host, int port) {
         try {
-            return prefs(context).getString(KEY_PREFIX + serverKey(host, port), "");
+            SharedPreferences store = prefs(context);
+            // An old host:port entry has no scheme. Do not migrate it to HTTPS or HTTP.
+            String legacy = KEY_PREFIX + host.trim().toLowerCase(java.util.Locale.ROOT) + ":" + port;
+            if (store.contains(legacy)) store.edit().remove(legacy).apply();
+            return store.getString(KEY_PREFIX + serverKey(host, port), "");
         } catch (Exception error) {
             return "";
         }
     }
 
-    static void clear(Context context, String host, int port) {
+    static void clear(Context context, String host, int port) { clearAt(context, serverKey(host, port)); }
+    static void clearAt(Context context, String origin) {
         try {
-            prefs(context).edit().remove(KEY_PREFIX + serverKey(host, port)).apply();
+            prefs(context).edit().remove(KEY_PREFIX + origin).apply();
         } catch (Exception error) {
             // Ignore.
         }

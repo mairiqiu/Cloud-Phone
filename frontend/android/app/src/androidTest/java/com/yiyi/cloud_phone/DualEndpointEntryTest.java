@@ -25,6 +25,8 @@ import static org.junit.Assume.assumeTrue;
 @RunWith(AndroidJUnit4.class)
 public class DualEndpointEntryTest {
     @Test public void saveThroughEntryFormAutoFailoverAndShowRemoteLogin() throws Exception {
+        assumeTrue("Dedicated local TLS test fixture required",
+                "yes".equals(InstrumentationRegistry.getArguments().getString("routingFixture")));
         assumeTrue(Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk_gphone"));
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         Context instrumentation = InstrumentationRegistry.getInstrumentation().getContext();

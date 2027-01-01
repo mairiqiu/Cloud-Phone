@@ -32,8 +32,12 @@ final class SessionKeyStore {
         catch (Exception error) { return ""; }
     }
 
-    static void clear(Context context) {
-        try { prefs(context).edit().remove(KEY_SESSION).remove(KEY_SESSION + ":" + RoutePrefs.active(context)).apply(); }
+    static void clear(Context context) { clearAt(context, RoutePrefs.active(context)); }
+    static void clear(Context context, String host, int port) {
+        clearAt(context, ServerUrl.httpBase(host, port).toLowerCase(java.util.Locale.ROOT));
+    }
+    static void clearAt(Context context, String origin) {
+        try { prefs(context).edit().remove(KEY_SESSION).remove(KEY_SESSION + ":" + origin).apply(); }
         catch (Exception error) { android.util.Log.w("CloudPhone", "Unable to clear endpoint session key"); }
     }
 

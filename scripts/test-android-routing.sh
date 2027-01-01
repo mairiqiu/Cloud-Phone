@@ -34,4 +34,4 @@ server=$!
 for i in {1..50}; do if curl -skf https://127.0.0.1:19443/api/ping >/dev/null; then break; fi; sleep .2; done
 kill -0 "$server"
 cd "$root/frontend/android"
-bash gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.yiyi.cloud_phone.DualEndpointEntryTest
+bash gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.routingFixture=yes -Pandroid.testInstrumentationRunnerArguments.class=com.yiyi.cloud_phone.DualEndpointEntryTest

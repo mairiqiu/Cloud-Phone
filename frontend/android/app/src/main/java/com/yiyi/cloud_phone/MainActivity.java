@@ -365,10 +365,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void clearEndpointCredentials(ServerEndpoint endpoint) {
         SavedPasswordStore.clear(this, endpoint.host, endpoint.port);
-        SessionKeyStore.clear(this);
+        SessionKeyStore.clear(this, endpoint.host, endpoint.port);
         CookieHandler cookieHandler = CookieHandler.getDefault();
-        if (cookieHandler instanceof CookieManager) ((CookieManager) cookieHandler).getCookieStore().removeAll();
-        editLoginPassword.setText("");
+        java.net.URI verified = java.net.URI.create(ServerUrl.httpBase(endpoint.host, endpoint.port));
+        if (cookieHandler instanceof OriginCookieManager && ((OriginCookieManager) cookieHandler).matches(verified)) {
+            ((OriginCookieManager) cookieHandler).getCookieStore().removeAll();
+            editLoginPassword.setText("");
+        }
     }
 
     private void confirmForget(ServerEndpoint endpoint, int attempt) {
