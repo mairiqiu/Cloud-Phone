@@ -17,11 +17,19 @@ Current version: **v1.30.0** · Node backend + Vue 3 web + Android app · Androi
 [![F-Droid self-managed repository](https://img.shields.io/badge/F--Droid-Add%20repository-1976D2?logo=fdroid&logoColor=white)](https://mairiqiu.github.io/Cloud-Phone/) · [Latest release](https://github.com/mairiqiu/Cloud-Phone/releases/latest)
 
 - [Signed Android companion APK](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-android.apk): Android 9+.
-- `scrcpy-server-android-<version>.jar`: device-side casting server, not an Android app to install. Upload it in the Cloud-Phone server management interface only when required.
+- [scrcpy-server-android-5.0.1.jar](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/scrcpy-server-android-5.0.1.jar): device-side casting server, not an Android app to install. Upload it in the Cloud-Phone server management interface only when required.
 - [Go CLI](tools/cloud-phone-adb/README.md): [release downloads](https://github.com/mairiqiu/Cloud-Phone/releases/latest) for Windows/Linux/macOS, amd64/arm64; native adb platform-tools are separate.
 - [SHA256SUMS.txt](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/SHA256SUMS.txt): all release asset checksums.
 
-For F-Droid updates, open the [repository page](https://mairiqiu.github.io/Cloud-Phone/), copy or scan the signed repository URL, add it in F-Droid Settings → Repositories, refresh and install Cloud-Phone. This is a self-managed source, not the official F-Droid catalogue. See the [release and repository guide](docs/android-fork-release.md).
+For F-Droid updates, open the [repository page](https://mairiqiu.github.io/Cloud-Phone/) or copy this exact fingerprint-pinned repository URL:
+
+```text
+https://mairiqiu.github.io/Cloud-Phone/fdroid/repo?fingerprint=b29a8c945056a2c31c5ad79e4fd269c5f9076a85d7fdc153099492a780a41240
+```
+
+<a href="https://mairiqiu.github.io/Cloud-Phone/"><img src="https://mairiqiu.github.io/Cloud-Phone/fdroid-repo-qr.png" width="192" alt="Cloud-Phone F-Droid repository QR"></a>
+
+Add it (or scan this QR code) in F-Droid Settings → Repositories, refresh and install Cloud-Phone. This is a self-managed source, not the official F-Droid catalogue. See the [release and repository guide](docs/android-fork-release.md).
 
 ---
 
@@ -59,7 +67,7 @@ For F-Droid updates, open the [repository page](https://mairiqiu.github.io/Cloud
 ## What it is
 
 Cloud Phone is a **local** web console for Android devices already connected via ADB.  
-A Node backend pushes a customized **scrcpy 4.0** server with WebSocket streaming;  
+A Node backend pushes a customized **scrcpy 5.0.1** server with WebSocket streaming;  
 the Vue frontend decodes H.264 with **WebCodecs** and speaks the **ws-scrcpy** wire protocol.
 
 Mirror settings panels follow grouping ideas from **escrcpy**, but this repo is standalone – it does not depend on escrcpy at runtime.
@@ -71,21 +79,21 @@ Mirror settings panels follow grouping ideas from **escrcpy**, but this repo is 
 
 ## Highlights
 
-- Browser cast with low-latency H.264 + touch/mouse injection (scrcpy 4.0)
-- Official scrcpy **4.0** server fork with WebSocket on port **8886**
+- Browser cast with low-latency H.264 + touch/mouse injection (scrcpy 5.0.1)
+- Customized scrcpy **5.0.1** server with WebSocket on port **8886**
 - Mirror + **camera** cast modes (OTG/UHID removed in v0.9.1)
 - Files, app manager, and terminal **without** an active cast session
 - **Multi-device concurrency**: per-device ADB locks so many phones can be controlled in parallel; same device allows concurrent WebSocket clients with serialized ADB ops
 - Toolbar: navigation keys (press/hold), clipboard, record (MP4/MP3), screenshot flash
 - Unified iconography via Lucide for key actions, with clearer focus-visible and hover feedback
-- **Naive UI shell**: shared components across login, settings, logs, and modals; mobile web uses bottom tab navigation with logout/theme in Settings
+- **Naive UI shell**: shared components across login, settings, logs, and modals; mobile web uses a collapsible sidebar drawer with logout/theme in Settings
 - `npm run dev` waits for backend health before Vite; light/dark theme
 - **i18n**: switch UI language in Settings (zh-CN, en-US, zh-TW, ja-JP, ko-KR); core shell strings localized
 - **Activity log**: sidebar **Logs** tab with Debug / Info / Warn / Error levels and auth / navigation / device / cast / stream / settings / UI categories; **paginated load** (load more); search, filters, expandable JSON details, and proper scrolling for long log lists
 - **API security**: HttpOnly session cookie (~**150 days**) persisted in SQLite (survives restart); password change revokes all sessions; on 401 soft-recover cookie → remembered password before login UI; JSON AES-GCM; WebSocket requires a valid session
 - **Device entry**: top-right Add Device modal; Android USB / pair code / QR / **direct connect** (IP + ADB port for ReDroid, emulators, etc.); **HarmonyOS USB/HDC**; **Apple WDA** — Windows USB wizard (sign/install/connect), or Mac `tools/ios-wda-bridge.mjs` for LAN discovery
 - **Termux host**: run the backend on Android via Termux as Linux (`scripts/install-termux.sh`); repo includes `backend/bin/scrcpy/linux/scrcpy-server` (no local Gradle build)
-- **Docker/CI**: `docker-cloud-phone/` — Linux defaults to **host network** (shared host NICs, ADB/mDNS); Mac/Windows use `docker-compose.bridge.yml` overlay; multi-arch images + Actions; commits tagged `#android` skip Docker packaging
+- **Docker/CI**: `docker-cloud-phone/` — Linux defaults to **host network** (shared host NICs, ADB/mDNS); Mac/Windows use `docker-compose.bridge.yml` overlay; manual GHCR amd64 image build; optional multi-arch Docker Hub publishing requires explicit configuration
 - **HarmonyOS cast**: HDC + uitest agent + JPEG stream; `cast/start` pushes agent and fport, `/cast/ws` starts the JPEG pipe and delivers frames; **scale/quality**; **real-time touch** (ECHO/hdckit `Gestures`); touch coords track display scale, landscape, and preview rotation; agents in `backend/assets/harmony/`
 - **Multi-app cast**: Windows-style desktop; **one scrcpy-server per device**, per-window WebSocket / virtual display + `start_app` (aligned with official `--new-display`); **top window 60fps, others 30fps** (8Mbps); server CSD + client SPS/PPS inlining for reliable WebCodecs paint; live watch: relaunch onto the virtual display if the app leaves it, and close the window if the app exits; closing a window hides UI immediately, then soft-stops and `force-stop`s the package in the background so it does not migrate to the device home screen; title-bar chrome buttons ignore double-click maximize; resize/maximize syncs virtual-display size via `RESIZE_DISPLAY`; Start menu footer **Fullscreen / Exit fullscreen** (native Fullscreen API, same as mirror cast); on device online, prefetch package/icons into browser cache; Start menu and App Manager are cache-first; show package/icon loading progress only when icons are missing, then sync silently in the background; Icon Helper caches icons per device with hash-based incremental updates; Quick Settings / notification center
 - **Auth session**: HttpOnly cookie ~**150 days**; sessions persisted in SQLite (survive backend restart); password change revokes all sessions; silent recover via cookie → remembered password before showing the login UI
@@ -462,7 +470,7 @@ The backend no longer runs Gradle automatically when the jar is missing.
 ```text
 scripts/               cross-platform install wizards (terminal UI)
 backend/node/          API + WebSocket
-backend/source/scrcpy/         scrcpy 4.0 + WebSocket fork
+backend/source/scrcpy/         scrcpy 5.0.1 + WebSocket extension
 backend/source/WebDriverAgent/ iOS WebDriver server (Appium WDA, integration pending)
 frontend/web/          Vue 3 + Vite (web console)
 frontend/android/      Android companion app
@@ -612,7 +620,7 @@ Cloud-Phone is independently maintained based on [yiyifred/Cloud-Phone](https://
 
 Thanks to these projects (in no particular order):
 
-- [scrcpy](https://github.com/Genymobile/scrcpy) – the core for display/control; this repo extends scrcpy 4.0 server with WebSocket
+- [scrcpy](https://github.com/Genymobile/scrcpy) – the core for display/control; this repo extends scrcpy 5.0.1 server with WebSocket
 - [WebDriverAgent](https://github.com/appium/WebDriverAgent) – iOS automation and touch/screenshot HTTP API; vendored in `backend/source/WebDriverAgent` for future Apple device control
 - [ws-scrcpy](https://github.com/NetrisTV/ws-scrcpy) – WebSocket wire protocol reference
 - [escrcpy](https://github.com/viarotel-org/escrcpy) – inspiration for mirror settings grouping and naming

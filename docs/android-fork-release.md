@@ -26,5 +26,13 @@ Existing upstream APKs signed with another certificate cannot be updated in plac
 - GitHub Settings → Pages → Build and deployment: choose GitHub Actions; the `github-pages` environment must allow deployment from main. Set the Actions repository variable `FDROID_PAGES_ENABLED=true` to enable publishing the self-managed repository. No deployment occurs without explicit configuration.
 - The Pages index gives the exact signed repository URL including its certificate fingerprint and QR code. Scan or paste this in F-Droid's repository settings. No app-side update checker; F-Droid handles refresh and installation. This is a self-managed source, not the official F-Droid application catalogue.
 
-Pages: https://mairiqiu.github.io/Cloud-Phone/ (after successful deployment).
+Pages: https://mairiqiu.github.io/Cloud-Phone/.
+
+F-Droid repository (certificate fingerprint pinned):
+
+```text
+https://mairiqiu.github.io/Cloud-Phone/fdroid/repo?fingerprint=b29a8c945056a2c31c5ad79e4fd269c5f9076a85d7fdc153099492a780a41240
+```
+
+[QR code](https://mairiqiu.github.io/Cloud-Phone/fdroid-repo-qr.png).
 See [F-Droid repository guide](https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/) and [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).

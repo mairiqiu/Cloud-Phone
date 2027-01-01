@@ -23,7 +23,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | [cloud-phone-android.apk](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/cloud-phone-android.apk) | Android 9+ 正式客户端，安装到用于控制设备的手机上。 |
-| [scrcpy-server-android-<版本>.jar](https://github.com/mairiqiu/Cloud-Phone/releases/latest) | 被控 Android 的设备端投屏服务，负责画面、音频、控制；不是手机安装包。按需在 Cloud-Phone 网页的 scrcpy-server 管理页面上传，或按[设备端说明](#设备端-scrcpy-server)放到服务端对应目录。 |
+| [scrcpy-server-android-5.0.1.jar](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/scrcpy-server-android-5.0.1.jar) | 被控 Android 的设备端投屏服务，负责画面、音频、控制；不是手机安装包。按需在 Cloud-Phone 网页的 scrcpy-server 管理页面上传，或按[设备端说明](#设备端-scrcpy-server)放到服务端对应目录。 |
 | Cloud-Phone ADB CLI | 电脑端单文件 Go 客户端；登录 Cloud-Phone，通过已有 HTTPS/WSS 中转已授权的真机 ADB 指令。需另行安装 Android platform-tools，见[使用教程](tools/cloud-phone-adb/README.md)。 |
 | [SHA256SUMS.txt](https://github.com/mairiqiu/Cloud-Phone/releases/latest/download/SHA256SUMS.txt) | 下载文件完整性检查；Release 同时含公开签名证书和构建来源清单。 |
 
@@ -37,7 +37,15 @@
 
 ### F-Droid 自有更新源
 
-[打开仓库并复制带签名指纹的完整地址或扫码](https://mairiqiu.github.io/Cloud-Phone/)。
+[打开 F-Droid 仓库添加页面](https://mairiqiu.github.io/Cloud-Phone/)（含二维码、复制按钮）。也可复制下面的完整仓库地址：
+
+```text
+https://mairiqiu.github.io/Cloud-Phone/fdroid/repo?fingerprint=b29a8c945056a2c31c5ad79e4fd269c5f9076a85d7fdc153099492a780a41240
+```
+
+<a href="https://mairiqiu.github.io/Cloud-Phone/"><img src="https://mairiqiu.github.io/Cloud-Phone/fdroid-repo-qr.png" width="192" alt="Cloud-Phone F-Droid 仓库二维码"></a>
+
+在 F-Droid 中扫描这张二维码即可添加自有源。
 
 1. 安装 [F-Droid 客户端](https://f-droid.org/)。
 2. 打开 F-Droid「设置 → 软件仓库 → 添加仓库」，扫描二维码或粘贴完整地址（含证书指纹），确认添加。不要把 GitHub Releases 网页当作仓库地址。
@@ -100,7 +108,7 @@ Cloud Phone 就是把这件事做成一个本地 Web 控制台：后端用内置
 | 点 | 说明 |
 |---|---|
 | **浏览器投屏** | H.264 经 WebSocket 推到画布，WebCodecs 硬解；触摸/鼠标按 scrcpy 5.0.1 协议注入 |
-| **官方 4.0 底座** | 在 `backend/source/scrcpy` 上移植 WebSocket，server 版本与桌面客户端一致，避免 jar 版本打架 |
+| **scrcpy 5.0.1 底座** | 在 `backend/source/scrcpy` 上移植 WebSocket，server 版本与桌面客户端一致，避免 jar 版本打架 |
 | **参数够全** | 镜像：裁剪、采集方向、虚拟屏预设、音频源/编码器、关屏保活等；摄像头模式：手电、变焦（Android 12+） |
 | **不投屏也能干活** | 文件管理、应用管理、ADB 终端、画廊截屏——设备在线即可，不必先开 cast |
 | **多设备并发** | 后端 ADB 按设备分组锁，多台手机可同时控制；同设备多用户 WebSocket 并发，ADB 操作按设备排队 |
@@ -113,7 +121,7 @@ Cloud Phone 就是把这件事做成一个本地 Web 控制台：后端用内置
 | **API 安全** | 登录后会话 Cookie（约 **150 天**）写入 SQLite，服务重启可恢复；修改密码立即失效全部会话；401 时先 Cookie、再记住密码静默恢复，失败才显示登录页；JSON 接口 AES-GCM；WebSocket 需有效会话 |
 | **设备入口** | 画廊右上角「添加设备」：安卓 USB / 配对码 / 二维码 / **直接连接**（IP+端口，适用 ReDroid 等）；**鸿蒙 USB/HDC**；**苹果 WDA**：Windows USB 向导（签名/安装/连接），或 Mac 运行 `tools/ios-wda-bridge.mjs` 后局域网发现 |
 | **Termux 宿主** | 在 Android 手机 Termux 中按 Linux 运行后端（`scripts/install-termux.sh`）；仓库已含 `backend/bin/scrcpy/linux/scrcpy-server`，无需本机 Gradle |
-| **Docker/CI** | `docker-cloud-phone/`：Linux 默认 **host 网络**（共享宿主机网卡、ADB/mDNS）；Mac/Windows 叠加 `docker-compose.bridge.yml`；多架构镜像与 Actions 推送；提交信息含 `#android` 时跳过 Docker 打包 |
+| **Docker/CI** | `docker-cloud-phone/`：Linux 默认 **host 网络**（共享宿主机网卡、ADB/mDNS）；Mac/Windows 叠加 `docker-compose.bridge.yml`；可手动运行 Actions 构建自己的 GHCR amd64 镜像；Docker Hub 多架构发布需配置并显式启用 |
 | **鸿蒙投屏** | HDC + uitest agent + JPEG 流：`cast/start` 推送 agent 并 fport，`/cast/ws` 连接后启动 JPEG 管道并推送帧；可调 **scale/quality**；**实时触控**（ECHO/hdckit `Gestures`）；触控坐标随画面缩放、横屏与预览旋转适配；agent 见 `backend/assets/harmony/` |
 | **多应用投屏** | 投屏模式下拉选「多应用投屏」：左侧栏隐藏、右侧全宽 Windows 桌面；Win11 风格任务栏与开始菜单；**每设备一个 scrcpy-server**，每窗独立 WebSocket / 虚拟屏 + `start_app`（对齐原版 `--new-display`）；**顶层窗口 60fps、其余 30fps**（8Mbps）；CSD 出码 + 前端 SPS/PPS 内联保证 WebCodecs 出画；实时看守：应用离开虚屏则自动拉回，退出则同步关窗；关窗立即隐藏窗口，后台先正常退出再 `force-stop`，避免应用迁到设备主屏；标题栏按钮双击不会误触最大化；拉伸/最大化同步虚拟屏尺寸；开始菜单底部可「全屏 / 取消全屏」（浏览器原生全屏）；设备上线预热包名/图标到浏览器缓存；开始菜单与应用管理优先读缓存；无图标时显示包名/图标加载进度，有图标后后台静默同步；Icon Helper 按设备缓存并增量更新；快速设置 / 通知中心 |
 | **iOS 投屏** | WebDriverAgent MJPEG（9100）+ HTTP 触控；Windows 可将 `wda.ipa` 放到 `backend/bin/wda/` 经向导签名安装，或 Mac 端 `iproxy` + `ios-wda-bridge.mjs` 局域网桥接；浏览器投屏与导航键 |
@@ -629,7 +637,7 @@ Cloud-Phone 在 [yiyifred/Cloud-Phone](https://github.com/yiyifred/Cloud-Phone) 
 
 | 项目 | 用途 | 链接 |
 |---|---|---|
-| **scrcpy** | 屏幕/摄像头采集、编码、控制的核心；本仓库 `backend/source/scrcpy` 在其 4.0 上扩展 WebSocket | https://github.com/Genymobile/scrcpy |
+| **scrcpy** | 屏幕/摄像头采集、编码、控制的核心；本仓库 `backend/source/scrcpy` 在其 5.0.1 上扩展 WebSocket | https://github.com/Genymobile/scrcpy |
 | **WebDriverAgent** | iOS 自动化与触控/截图 HTTP API；收录于 `backend/source/WebDriverAgent`，供后续苹果设备控制集成 | https://github.com/appium/WebDriverAgent |
 | **ws-scrcpy** | 浏览器 WebSocket 线协议（`scrcpy_initial`、Annex-B H.264、type 101 等）参考 | https://github.com/NetrisTV/ws-scrcpy |
 | **escrcpy** | 镜像参数分组与选项命名习惯的参考（非代码依赖） | https://github.com/viarotel-org/escrcpy |

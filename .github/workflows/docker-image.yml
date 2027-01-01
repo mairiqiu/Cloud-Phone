@@ -1,9 +1,6 @@
-name: Build And Push Docker Images
+name: Optional Docker Hub build
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 env:
@@ -11,12 +8,8 @@ env:
 
 jobs:
   docker:
-    # Commit messages tagged with #android are Android-only; skip Docker packaging.
-    # Manual workflow_dispatch always builds.
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' &&
-       !contains(github.event.head_commit.message, '#android'))
+    # Opt in explicitly before publishing to a configured Docker Hub namespace.
+    if: github.ref == 'refs/heads/main' && vars.DOCKERHUB_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

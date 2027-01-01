@@ -1,9 +1,6 @@
-name: Build fork images (GHCR amd64)
+name: Build Cloud-Phone images (GHCR amd64)
 
 on:
-  push:
-    branches:
-      - feature/remote-device-access
   workflow_dispatch:
 
 permissions:
@@ -12,8 +9,8 @@ permissions:
 
 jobs:
   build:
-    # Manual dispatch is intentionally restricted to this feature branch.
-    if: github.ref == 'refs/heads/feature/remote-device-access'
+    # Build only when a maintainer explicitly requests an image from main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
