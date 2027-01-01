@@ -1,6 +1,7 @@
 package com.yiyi.cloud_phone.terminal;
 
 import com.yiyi.cloud_phone.ServerUrl;
+import com.yiyi.cloud_phone.ServerTls;
 
 import com.yiyi.cloud_phone.SessionCookieHelper;
 
@@ -46,7 +47,15 @@ class TerminalWebSocket {
         String url = ServerUrl.wsUrl(host, port, "/api/devices/" + encodedSerial + "/terminal/ws");
         Request.Builder builder = new Request.Builder().url(url);
         SessionCookieHelper.attach(builder, host, port);
-        ws = client.newWebSocket(builder.build(), new WebSocketListener() {
+        Request request = builder.build();
+        OkHttpClient endpointClient;
+        try {
+            endpointClient = ServerTls.webSocketClient(client, request);
+        } catch (java.io.IOException error) {
+            callback.onError(error.getMessage());
+            return;
+        }
+        ws = endpointClient.newWebSocket(request, new WebSocketListener() {
             @Override
             public void onOpen(WebSocket webSocket, okhttp3.Response response) {
                 callback.onConnected();
@@ -69,7 +78,7 @@ class TerminalWebSocket {
 
             @Override
             public void onFailure(WebSocket webSocket, Throwable t, okhttp3.Response response) {
-                String detail = t.getMessage() != null ? t.getMessage() : "Connection failed";
+                String detail = ServerTls.isTlsFailure(t) ? "TLS certificate verification failed; reconnect in server settings" : (t.getMessage() != null ? t.getMessage() : "Connection failed");
                 if (response != null) {
                     detail = response.code() + " " + (response.message() != null ? response.message() : detail);
                 }

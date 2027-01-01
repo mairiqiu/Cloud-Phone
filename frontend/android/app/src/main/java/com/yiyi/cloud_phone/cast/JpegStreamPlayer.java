@@ -1,6 +1,7 @@
 package com.yiyi.cloud_phone.cast;
 
 import com.yiyi.cloud_phone.ServerUrl;
+import com.yiyi.cloud_phone.ServerTls;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -60,7 +61,14 @@ public class JpegStreamPlayer {
         com.yiyi.cloud_phone.SessionCookieHelper.attach(builder, host, port);
         Request request = builder.build();
 
-        ws = client.newWebSocket(request, new WebSocketListener() {
+        OkHttpClient endpointClient;
+        try {
+            endpointClient = ServerTls.webSocketClient(client, request);
+        } catch (java.io.IOException error) {
+            mainHandler.post(() -> { if (callback != null) callback.onError(error.getMessage()); });
+            return;
+        }
+        ws = endpointClient.newWebSocket(request, new WebSocketListener() {
             @Override
             public void onOpen(WebSocket webSocket, okhttp3.Response response) {
                 try {
@@ -100,7 +108,7 @@ public class JpegStreamPlayer {
             @Override
             public void onFailure(WebSocket webSocket, Throwable t, okhttp3.Response response) {
                 mainHandler.post(() -> {
-                    if (callback != null) callback.onError(t.getMessage() != null ? t.getMessage() : "Connection failed");
+                    if (callback != null) callback.onError(ServerTls.isTlsFailure(t) ? "TLS certificate verification failed; reconnect in server settings" : (t.getMessage() != null ? t.getMessage() : "Connection failed"));
                 });
             }
         });

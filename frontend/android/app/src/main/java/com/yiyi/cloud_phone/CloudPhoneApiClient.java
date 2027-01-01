@@ -367,11 +367,11 @@ public final class CloudPhoneApiClient {
         HttpURLConnection connection = null;
         try {
             URL url = new URL(ServerUrl.httpUrl(host, port, path));
-            connection = (HttpURLConnection) url.openConnection();
+            connection = ServerTls.openConnection(url);
             connection.setRequestMethod(method);
             connection.setConnectTimeout(8000);
             connection.setReadTimeout(20000);
-            connection.setInstanceFollowRedirects(true);
+            connection.setInstanceFollowRedirects(false);
 
             if (plainBody != null && ("POST".equals(method) || "PUT".equals(method) || "DELETE".equals(method))) {
                 connection.setDoOutput(true);
@@ -423,7 +423,7 @@ public final class CloudPhoneApiClient {
         byte[] keyBytes = ApiCrypto.keyFromBase64(sessionKey);
         HttpURLConnection conn = null;
         try {
-            conn = (HttpURLConnection) new URL(ServerUrl.httpUrl(host, port, path)).openConnection();
+            conn = ServerTls.openConnection(new URL(ServerUrl.httpUrl(host, port, path)));
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(30000);

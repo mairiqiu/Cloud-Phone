@@ -428,4 +428,18 @@
     <string name="apps_force_stop">强制停止</string>
     <string name="apps_force_stopped">已强制停止</string>
     <string name="apps_load_failed">加载应用列表失败</string>
+    <string name="server_invalid_host">服务器地址格式不正确</string>
+    <string name="server_tls_untrusted">HTTPS 证书未受信任，需独立验证指纹</string>
+    <string name="server_tls_title">验证 HTTPS 服务器证书</string>
+    <string name="server_tls_invalid">TLS 验证失败：请检查服务器证书、地址与有效期</string>
+    <string name="server_tls_invalid_explanation">已保存的证书仍无法通过 TLS 验证。不会降级到 HTTP，也不会忽略证书主机名或有效期。</string>
+    <string name="server_tls_details">服务器：%1$s\n\n实际收到的自签证书 SHA-256 指纹：\n%2$s\n\n请从可信服务器管理界面或管理员独立获取证书 SHA-256 指纹，确认一致后在下方输入。不要直接复制上方未经验证的指纹。确认后仅对此服务器地址和端口信任该证书。</string>
+    <string name="server_tls_changed">警告：服务器证书发生变化。已信任的旧指纹：\n%1$s\n只有确认管理员确实更换证书时才重新验证。</string>
+    <string name="server_tls_fingerprint_hint">输入独立获取的 SHA-256 指纹（64 位十六进制）</string>
+    <string name="server_tls_fingerprint_mismatch">指纹不一致，请重新核对</string>
+    <string name="server_tls_verify">验证并信任</string>
+    <string name="server_tls_verifying">正在验证服务器证书与主机名…</string>
+    <string name="server_tls_verify_failed">证书验证未通过，信任未保存；请检查地址、证书主机名和有效期</string>
+    <string name="server_tls_forget">移除已保存的证书</string>
+    <string name="server_tls_forget_confirm">移除此服务器的已保存证书与登录会话。下一次仍需通过系统 CA 验证，或独立确认新的自签证书。不会自动信任新证书。</string>
 </resources>

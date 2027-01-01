@@ -1,6 +1,7 @@
 package com.yiyi.cloud_phone.cast;
 
 import com.yiyi.cloud_phone.ServerUrl;
+import com.yiyi.cloud_phone.ServerTls;
 
 import android.net.Uri;
 import android.os.Handler;
@@ -55,7 +56,15 @@ final class CastWebSocketSession {
         streamReadySent.set(false);
         okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(url);
         SessionCookieHelper.attach(builder, host, port);
-        socket = client.newWebSocket(builder.build(), new okhttp3.WebSocketListener() {
+        okhttp3.Request request = builder.build();
+        okhttp3.OkHttpClient endpointClient;
+        try {
+            endpointClient = ServerTls.webSocketClient(client, request);
+        } catch (java.io.IOException error) {
+            notifyFailure(error.getMessage());
+            return;
+        }
+        socket = endpointClient.newWebSocket(request, new okhttp3.WebSocketListener() {
             @Override
             public void onOpen(okhttp3.WebSocket webSocket, okhttp3.Response response) {
                 webSocket.send(okio.ByteString.of(streamParams));
@@ -89,7 +98,7 @@ final class CastWebSocketSession {
                 if (response != null && response.code() == 401) {
                     message = "websocket_unauthorized";
                 } else if (t != null && t.getMessage() != null) {
-                    message = t.getMessage();
+                    message = ServerTls.isTlsFailure(t) ? "TLS certificate verification failed; reconnect in server settings" : t.getMessage();
                 }
                 notifyFailure(message);
             }

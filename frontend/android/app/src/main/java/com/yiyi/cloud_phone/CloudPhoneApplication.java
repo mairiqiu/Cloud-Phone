@@ -10,6 +10,12 @@ public class CloudPhoneApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        ServerTls.initialize(this);
+        android.content.SharedPreferences prefs = getSharedPreferences(
+                com.yiyi.cloud_phone.settings.AppPrefs.NAME, MODE_PRIVATE);
+        ServerUrl.setEndpointScheme(prefs.getString("server_host", LanServerDefaults.defaultHost()),
+                prefs.getInt("server_port", LanServerDefaults.DEFAULT_PORT),
+                prefs.getString("server_scheme", ServerUrl.SCHEME_HTTP));
         AppThemeStore.applySaved(this);
         AppLocaleStore.applySaved(this);
     }

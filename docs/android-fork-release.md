@@ -19,6 +19,16 @@ The stable Cloud-Phone release includes the Android companion, custom scrcpy dev
 
 Existing upstream APKs signed with another certificate cannot be updated in place; back up app data before choosing whether to switch to this release. Reuse the same signature for subsequent updates.
 
+## Connecting the Android companion to a private HTTPS server (1.30.1+)
+
+Enter the server host with the explicit `https://` scheme and its port. A server certificate trusted by the normal Android system trust store works immediately. If a self-signed server certificate is rejected, Cloud-Phone shows a TLS-specific error and its actual SHA-256 fingerprint. Obtain the expected fingerprint independently, e.g. in a trusted terminal on the server:
+
+```sh
+openssl x509 -in /path/to/actual-server-certificate.pem -noout -fingerprint -sha256
+```
+
+Compare and enter that fingerprint (colons and spaces are accepted). The app first performs a credential-free HTTPS ping with the selected certificate, retaining standard hostname and validity verification. Only on success is the exact certificate saved for that host and port. The saved trust is shared by HTTPS login/API requests and WSS screen/terminal connections. A different certificate, expired certificate or hostname mismatch is rejected. Certificate replacement requires a new independent fingerprint verification; the previous login session is cleared. There is no trust-all mode or HTTPS-to-HTTP fallback. Existing explicitly configured HTTP endpoints remain supported; HTTPS is recommended.
+
 ## Owner setup (one-time)
 
 - GitHub Actions repository Secrets: `ANDROID_SIGNING_KEYSTORE_B64`, `ANDROID_SIGNING_PASSWORD`. Dedicated alias `cloudphone`, with equal key/store passwords. Keep an offline backup; never put keys/passwords into code, logs or chat.

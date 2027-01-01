@@ -7,6 +7,10 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.EditText;
+import android.text.InputType;
+import androidx.appcompat.app.AlertDialog;
+import java.security.cert.X509Certificate;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -23,8 +27,6 @@ import com.google.android.material.textfield.TextInputEditText;
 import java.io.IOException;
 import java.net.CookieHandler;
 import java.net.CookieManager;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -58,6 +60,7 @@ public class MainActivity extends AppCompatActivity {
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    private int connectionAttempt;
     private String pendingCurrentPassword = AuthApiClient.DEFAULT_PASSWORD;
 
     @Override
@@ -126,7 +129,7 @@ public class MainActivity extends AppCompatActivity {
                 .getInt(KEY_SERVER_PORT, LanServerDefaults.DEFAULT_PORT);
         String scheme = getSharedPreferences(PREF_NAME, MODE_PRIVATE)
                 .getString(KEY_SERVER_SCHEME, ServerUrl.SCHEME_HTTP);
-        ServerUrl.setScheme(scheme);
+        ServerUrl.setEndpointScheme(host, port, scheme);
         editServerHost.setText(ServerUrl.isHttps() ? "https://" + host : host);
         editServerPort.setText(String.valueOf(port));
     }
@@ -150,6 +153,12 @@ public class MainActivity extends AppCompatActivity {
             editServerPort.setError(getString(R.string.server_invalid_port));
             return false;
         }
+        try {
+            new okhttp3.HttpUrl.Builder().scheme(split.scheme).host(host).port(port).build();
+        } catch (IllegalArgumentException error) {
+            editServerHost.setError(getString(R.string.server_invalid_host));
+            return false;
+        }
         android.content.SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
         String previousHost = prefs.getString(KEY_SERVER_HOST, "");
         int previousPort = prefs.getInt(KEY_SERVER_PORT, LanServerDefaults.DEFAULT_PORT);
@@ -160,46 +169,176 @@ public class MainActivity extends AppCompatActivity {
                 .putString(KEY_SERVER_SCHEME, split.scheme)
                 .apply();
         // 协议变化会让已保存的 Cookie 失效（域相同但 Secure 语义不同），一并清掉
-        ServerUrl.setScheme(split.scheme);
+        ServerUrl.setEndpointScheme(host, port, split.scheme);
         if (!previousHost.isEmpty()
                 && (!previousHost.equals(host) || previousPort != port
                         || !previousScheme.equals(split.scheme))) {
             SavedPasswordStore.clear(this, previousHost, previousPort);
+            SessionKeyStore.clear(this);
+            CookieHandler handler = CookieHandler.getDefault();
+            if (handler instanceof CookieManager) ((CookieManager) handler).getCookieStore().removeAll();
         }
         return true;
     }
 
-    /** 解析地址输入框：允许 "https://host"，协议即时生效（URL 构造都读 ServerUrl）。 */
     private ServerUrl.Split currentServerInput() {
-        ServerUrl.Split split = ServerUrl.splitInput(valueOf(editServerHost));
-        ServerUrl.setScheme(split.scheme);
-        return split;
+        return ServerUrl.splitInput(valueOf(editServerHost));
+    }
+
+    private boolean isCurrent(ServerEndpoint endpoint, int attempt) {
+        if (isFinishing() || isDestroyed() || attempt != connectionAttempt) return false;
+        ServerUrl.Split split = currentServerInput();
+        try {
+            return endpoint.host.equals(split.host) && endpoint.scheme.equals(split.scheme)
+                    && endpoint.port == Integer.parseInt(valueOf(editServerPort));
+        } catch (NumberFormatException error) { return false; }
     }
 
     private void checkServerAndContinue() {
-        String host = currentServerInput().host;
-        String portText = valueOf(editServerPort);
-        if (TextUtils.isEmpty(host) || TextUtils.isEmpty(portText)) {
-            forceServerSettingsMode(getString(R.string.server_status_offline));
-            return;
-        }
-        int port;
-        try {
-            port = Integer.parseInt(portText);
-        } catch (NumberFormatException error) {
-            forceServerSettingsMode(getString(R.string.server_status_offline));
-            return;
-        }
+        ServerEndpoint endpoint = readServerEndpoint();
+        if (endpoint == null) return;
+        ServerUrl.setEndpointScheme(endpoint.host, endpoint.port, endpoint.scheme);
+        final int attempt = ++connectionAttempt;
+        textServerStatus.setText(R.string.server_status_checking);
         networkExecutor.execute(() -> {
-            boolean online = pingServer(host, port);
-            mainHandler.post(() -> {
-                if (online) {
-                    beginAuthFlow(host, port);
+            try {
+                boolean online = pingServer(endpoint);
+                mainHandler.post(() -> {
+                    if (!isCurrent(endpoint, attempt)) return;
+                    if (online) beginAuthFlow(endpoint.host, endpoint.port);
+                    else forceServerSettingsMode(getString(R.string.server_status_offline));
+                });
+            } catch (IOException error) {
+                if (ServerUrl.SCHEME_HTTPS.equals(endpoint.scheme) && ServerTls.isTlsFailure(error)) {
+                    inspectFailedTls(endpoint, attempt);
                 } else {
-                    forceServerSettingsMode(getString(R.string.server_status_offline));
+                    mainHandler.post(() -> {
+                        if (isCurrent(endpoint, attempt)) forceServerSettingsMode(getString(R.string.server_status_offline));
+                    });
+                }
+            }
+        });
+    }
+
+    /** Only offer explicit trust after a real TLS failure. Inspection never completes TLS
+     * and never sends a password, cookie or other application payload. */
+    private void inspectFailedTls(ServerEndpoint endpoint, int attempt) {
+        String oldFingerprint = "";
+        boolean hadPin = false;
+        try {
+            hadPin = ServerTls.hasPin(endpoint.host, endpoint.port);
+            oldFingerprint = ServerTls.savedFingerprint(endpoint.host, endpoint.port);
+        } catch (IOException ignored) {
+            // Corrupt persisted pins may be forgotten only by explicit user action.
+        }
+        final boolean pinned = hadPin;
+        final String previous = oldFingerprint;
+        try {
+            X509Certificate certificate = ServerTls.inspect(endpoint.host, endpoint.port);
+            String fingerprint = ServerTls.fingerprint(certificate);
+            mainHandler.post(() -> {
+                if (!isCurrent(endpoint, attempt)) return;
+                forceServerSettingsMode(getString(R.string.server_tls_untrusted));
+                if (fingerprint.equals(previous)) {
+                    showTlsFailure(endpoint, attempt, pinned);
+                } else {
+                    showCertificateTrustDialog(endpoint, attempt, certificate, fingerprint, previous, pinned);
                 }
             });
-        });
+        } catch (Exception error) {
+            mainHandler.post(() -> {
+                if (!isCurrent(endpoint, attempt)) return;
+                showTlsFailure(endpoint, attempt, pinned);
+            });
+        }
+    }
+
+    private void showTlsFailure(ServerEndpoint endpoint, int attempt, boolean pinned) {
+        forceServerSettingsMode(getString(R.string.server_tls_invalid));
+        if (!pinned) return;
+        new AlertDialog.Builder(this).setTitle(R.string.server_tls_title)
+                .setMessage(R.string.server_tls_invalid_explanation)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.server_tls_forget, (dialog, which) -> confirmForget(endpoint, attempt))
+                .show();
+    }
+
+    private void showCertificateTrustDialog(ServerEndpoint endpoint, int attempt, X509Certificate certificate,
+                                            String fingerprint, String previous, boolean pinned) {
+        EditText input = new EditText(this);
+        input.setSingleLine(false);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setHint(R.string.server_tls_fingerprint_hint);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        panel.setPadding(pad, 0, pad, 0);
+        TextView details = new TextView(this);
+        details.setText(getString(R.string.server_tls_details, endpoint.host + ":" + endpoint.port, fingerprint)
+                + (pinned ? "\n\n" + getString(R.string.server_tls_changed, previous) : ""));
+        details.setTextIsSelectable(true);
+        panel.addView(details);
+        panel.addView(input);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(R.string.server_tls_title).setView(panel)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.server_tls_verify, null);
+        if (pinned) builder.setNeutralButton(R.string.server_tls_forget,
+                (dialog, which) -> confirmForget(endpoint, attempt));
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!isCurrent(endpoint, attempt)) { dialog.dismiss(); return; }
+            String entered = input.getText().toString();
+            try {
+                if (!ServerTls.matchesFingerprint(certificate, entered)) {
+                    input.setError(getString(R.string.server_tls_fingerprint_mismatch));
+                    return;
+                }
+            } catch (Exception error) {
+                input.setError(getString(R.string.server_tls_fingerprint_mismatch));
+                return;
+            }
+            dialog.dismiss();
+            textServerStatus.setText(R.string.server_tls_verifying);
+            networkExecutor.execute(() -> {
+                try {
+                    ServerTls.verifyAndTrust(endpoint.host, endpoint.port, certificate, entered);
+                    mainHandler.post(() -> {
+                        clearEndpointCredentials(endpoint);
+                        if (isCurrent(endpoint, attempt)) checkServerAndContinue();
+                    });
+                } catch (Exception error) {
+                    mainHandler.post(() -> {
+                        if (isCurrent(endpoint, attempt)) forceServerSettingsMode(getString(R.string.server_tls_verify_failed));
+                    });
+                }
+            });
+        }));
+        dialog.show();
+    }
+
+    private void clearEndpointCredentials(ServerEndpoint endpoint) {
+        SavedPasswordStore.clear(this, endpoint.host, endpoint.port);
+        SessionKeyStore.clear(this);
+        CookieHandler cookieHandler = CookieHandler.getDefault();
+        if (cookieHandler instanceof CookieManager) ((CookieManager) cookieHandler).getCookieStore().removeAll();
+        editLoginPassword.setText("");
+    }
+
+    private void confirmForget(ServerEndpoint endpoint, int attempt) {
+        new AlertDialog.Builder(this).setTitle(R.string.server_tls_forget)
+                .setMessage(R.string.server_tls_forget_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.server_tls_forget, (dialog, which) -> {
+                    if (!isCurrent(endpoint, attempt)) return;
+                    try {
+                        ServerTls.forget(endpoint.host, endpoint.port);
+                        clearEndpointCredentials(endpoint);
+                        checkServerAndContinue();
+                    } catch (IOException e) {
+                        forceServerSettingsMode(getString(R.string.server_tls_verify_failed));
+                    }
+                }).show();
     }
 
     private void beginAuthFlow(String host, int port) {
@@ -243,6 +382,10 @@ public class MainActivity extends AppCompatActivity {
                         });
                     } catch (Exception error) {
                         mainHandler.post(() -> {
+                            if (ServerTls.isTlsFailure(error)) {
+                                forceServerSettingsMode(getString(R.string.server_tls_invalid));
+                                return;
+                            }
                             SavedPasswordStore.clear(MainActivity.this, host, port);
                             setAuthLoading(false);
                             toast(getString(R.string.auth_auto_login_failed));
@@ -257,6 +400,10 @@ public class MainActivity extends AppCompatActivity {
                 });
             } catch (Exception error) {
                 mainHandler.post(() -> {
+                    if (ServerTls.isTlsFailure(error)) {
+                        forceServerSettingsMode(getString(R.string.server_tls_invalid));
+                        return;
+                    }
                     setAuthLoading(false);
                     showLoginForm();
                     toast(getString(R.string.auth_message_session_failed));
@@ -296,7 +443,8 @@ public class MainActivity extends AppCompatActivity {
                 mainHandler.post(() -> {
                     setAuthLoading(false);
                     buttonLogin.setEnabled(true);
-                    toast(getString(R.string.auth_message_login_failed));
+                    if (ServerTls.isTlsFailure(error)) forceServerSettingsMode(getString(R.string.server_tls_invalid));
+                    else toast(getString(R.string.auth_message_login_failed));
                 });
             }
         });
@@ -357,7 +505,8 @@ public class MainActivity extends AppCompatActivity {
                 mainHandler.post(() -> {
                     setAuthLoading(false);
                     buttonSavePassword.setEnabled(true);
-                    toast(getString(R.string.auth_message_setup_failed));
+                    if (ServerTls.isTlsFailure(error)) forceServerSettingsMode(getString(R.string.server_tls_invalid));
+                    else toast(getString(R.string.auth_message_setup_failed));
                 });
             }
         });
@@ -454,36 +603,31 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private ServerEndpoint readServerEndpoint() {
-        String host = currentServerInput().host;
+        ServerUrl.Split split = currentServerInput();
         String portText = valueOf(editServerPort);
-        if (host.isEmpty() || portText.isEmpty()) {
-            forceServerSettingsMode(getString(R.string.server_status_offline));
-            return null;
-        }
         try {
-            return new ServerEndpoint(host, Integer.parseInt(portText));
-        } catch (NumberFormatException error) {
+            int port = Integer.parseInt(portText);
+            new okhttp3.HttpUrl.Builder().scheme(split.scheme).host(split.host).port(port).build();
+            return new ServerEndpoint(split.host, port, split.scheme);
+        } catch (IllegalArgumentException error) {
             forceServerSettingsMode(getString(R.string.server_status_offline));
             return null;
         }
     }
 
-    private boolean pingServer(String host, int port) {
-        HttpURLConnection connection = null;
-        try {
-            URL url = new URL(ServerUrl.httpUrl(host, port, "/api/ping"));
-            connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(1800);
-            connection.setReadTimeout(1800);
-            int code = connection.getResponseCode();
-            return code >= 200 && code < 300;
-        } catch (IOException error) {
-            return false;
+    private boolean pingServer(ServerEndpoint endpoint) throws IOException {
+        okhttp3.HttpUrl url = new okhttp3.HttpUrl.Builder().scheme(endpoint.scheme).host(endpoint.host)
+                .port(endpoint.port).addPathSegments("api/ping").build();
+        okhttp3.Request request = new okhttp3.Request.Builder().url(url).build();
+        okhttp3.OkHttpClient client = ServerTls.clientForRequest(new okhttp3.OkHttpClient.Builder()
+                .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                .cookieJar(okhttp3.CookieJar.NO_COOKIES).build(), request);
+        try (okhttp3.Response response = client.newCall(request).execute()) {
+            return response.isSuccessful();
         } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
+            client.connectionPool().evictAll();
+            client.dispatcher().executorService().shutdown();
         }
     }
 
@@ -507,10 +651,12 @@ public class MainActivity extends AppCompatActivity {
     private static final class ServerEndpoint {
         final String host;
         final int port;
+        final String scheme;
 
-        ServerEndpoint(String host, int port) {
+        ServerEndpoint(String host, int port, String scheme) {
             this.host = host;
             this.port = port;
+            this.scheme = scheme;
         }
     }
 }

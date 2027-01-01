@@ -190,11 +190,11 @@ final class AuthApiClient {
         HttpURLConnection connection = null;
         try {
             URL url = new URL(ServerUrl.httpUrl(host, port, path));
-            connection = (HttpURLConnection) url.openConnection();
+            connection = ServerTls.openConnection(url);
             connection.setRequestMethod(method);
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(5000);
-            connection.setInstanceFollowRedirects(true);
+            connection.setInstanceFollowRedirects(false);
 
             if ("POST".equals(method) && body != null) {
                 connection.setDoOutput(true);

@@ -12,6 +12,8 @@ public final class ServerUrl {
     public static final String SCHEME_HTTPS = "https";
 
     private static volatile String scheme = SCHEME_HTTP;
+    private static final java.util.concurrent.ConcurrentMap<String, String> endpointSchemes =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     private ServerUrl() {
     }
@@ -24,12 +26,22 @@ public final class ServerUrl {
         return scheme;
     }
 
+    public static void setEndpointScheme(String host, int port, String value) {
+        setScheme(value);
+        try { endpointSchemes.put(ServerTls.endpointKey(host, port), scheme); }
+        catch (IllegalArgumentException ignored) { /* Invalid saved input is handled by server settings. */ }
+    }
+
+    public static String schemeFor(String host, int port) {
+        return endpointSchemes.getOrDefault(ServerTls.endpointKey(host, port), scheme);
+    }
+
     public static boolean isHttps() {
         return SCHEME_HTTPS.equals(scheme);
     }
 
     public static String httpBase(String host, int port) {
-        return scheme + "://" + host + ":" + port;
+        return schemeFor(host, port) + "://" + authorityHost(host) + ":" + port;
     }
 
     public static String httpUrl(String host, int port, String path) {
@@ -37,11 +49,15 @@ public final class ServerUrl {
     }
 
     public static String wsBase(String host, int port) {
-        return (isHttps() ? "wss" : "ws") + "://" + host + ":" + port;
+        return (SCHEME_HTTPS.equals(schemeFor(host, port)) ? "wss" : "ws") + "://" + authorityHost(host) + ":" + port;
     }
 
     public static String wsUrl(String host, int port, String path) {
         return wsBase(host, port) + path;
+    }
+
+    private static String authorityHost(String host) {
+        return host.contains(":") && !host.startsWith("[") ? "[" + host + "]" : host;
     }
 
     /**
