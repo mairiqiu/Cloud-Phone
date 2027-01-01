@@ -171,6 +171,9 @@ public final class CastViewportController {
         AppCompatActivity activity = host.activity();
         placeholderView.setVisibility(View.GONE);
         errorOverlay.setVisibility(View.GONE);
+        // A TextureView needs a draw before it creates its SurfaceTexture. Keep
+        // the startup overlay above it, not the video view itself invisible.
+        textureView.setVisibility(View.VISIBLE);
         logOverlay.setVisibility(View.VISIBLE);
         streamReady = false;
         initialInfoReceived = false;
@@ -220,6 +223,9 @@ public final class CastViewportController {
         AppCompatActivity activity = host.activity();
         placeholderView.setVisibility(View.GONE);
         errorOverlay.setVisibility(View.GONE);
+        // A TextureView needs a draw before it creates its SurfaceTexture. Keep
+        // the startup overlay above it, not the video view itself invisible.
+        textureView.setVisibility(View.VISIBLE);
         logOverlay.setVisibility(View.VISIBLE);
         streamReady = false;
         initialInfoReceived = false;

@@ -1,8 +1,8 @@
 name: Android dual-endpoint entry checks
 on:
   push:
-    branches: [feature/android-dual-endpoint]
-    paths: ['frontend/android/**', 'scripts/test-android-routing.sh', '.github/workflows/android-route-tests.yml']
+    branches: [feature/android-dual-endpoint, fix/android-mirror-surface]
+    paths: ['frontend/android/**', 'scripts/test-android-routing.sh', 'scripts/test-android-mirror.sh', 'scripts/fixtures/mirror-stream.cjs', '.github/workflows/android-route-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,3 +60,4 @@ jobs:
           adb -s "$ANDROID_SERIAL" shell input keyevent 82
           for key in window_animation_scale transition_animation_scale animator_duration_scale; do adb -s "$ANDROID_SERIAL" shell settings put global "$key" 0; done
           bash scripts/test-android-routing.sh
+          if [[ -f scripts/test-android-mirror.sh ]]; then bash scripts/test-android-mirror.sh; fi
