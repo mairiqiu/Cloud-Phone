@@ -2,22 +2,46 @@ package com.genymobile.scrcpy.model;
 
 import com.genymobile.scrcpy.video.VideoConstraints;
 
+import android.media.MediaCodecInfo;
+import android.util.Range;
+
 import org.junit.Assert;
 import org.junit.Test;
+
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class SizeTest {
 
     private VideoConstraints createVideoConstraints(int maxSize, int alignment) {
-        Size maxCodecSize = new Size(4096, 4096);
-        return createVideoConstraints(maxSize, alignment, maxCodecSize);
+        return new VideoConstraints(maxSize, alignment, null);
     }
 
     private VideoConstraints createVideoConstraints(int maxSize, int alignment, Size maxCodecSize) {
-        return new VideoConstraints(maxSize, alignment, maxCodecSize, maxCodecSize, 0);
+        return createVideoConstraints(maxSize, alignment, maxCodecSize, 1);
     }
 
+    // The 5.0.1 server uses VideoCapabilities rather than the old rectangular
+    // limits constructor. Mock only the Android codec API in host JVM tests.
+    @SuppressWarnings("unchecked")
     private VideoConstraints createVideoConstraints(int maxSize, int alignment, Size maxCodecSize, int minCodecSize) {
-        return new VideoConstraints(maxSize, alignment, maxCodecSize, maxCodecSize, minCodecSize);
+        MediaCodecInfo.VideoCapabilities caps = mock(MediaCodecInfo.VideoCapabilities.class);
+        Range<Integer> widths = mock(Range.class);
+        Range<Integer> heights = mock(Range.class);
+        when(widths.getLower()).thenReturn(minCodecSize);
+        when(widths.getUpper()).thenReturn(maxCodecSize.getWidth());
+        when(heights.getLower()).thenReturn(minCodecSize);
+        when(heights.getUpper()).thenReturn(maxCodecSize.getHeight());
+        when(caps.getSupportedWidths()).thenReturn(widths);
+        when(caps.getSupportedHeights()).thenReturn(heights);
+        when(caps.isSizeSupported(anyInt(), anyInt())).thenAnswer(invocation -> {
+            int w = invocation.getArgument(0);
+            int h = invocation.getArgument(1);
+            return w >= minCodecSize && w <= maxCodecSize.getWidth()
+                && h >= minCodecSize && h <= maxCodecSize.getHeight();
+        });
+        return new VideoConstraints(maxSize, alignment, caps);
     }
 
     @Test
@@ -58,9 +82,9 @@ public class SizeTest {
         Assert.assertEquals(new Size(314 * 550 / 617, 550), size.constrain(createVideoConstraints(550, 1, maxCodecSize)));
 
         size = new Size(512, 536);
-        Assert.assertEquals(new Size(400, 536 * 400 / 512), size.constrain(createVideoConstraints(0, 1, maxCodecSize)));
-        Assert.assertEquals(new Size(400, 536 * 400 / 512), size.constrain(createVideoConstraints(550, 1, maxCodecSize)));
-        Assert.assertEquals(new Size(400, 536 * 400 / 512), size.constrain(createVideoConstraints(500, 1, maxCodecSize)));
+        Assert.assertEquals(new Size(400, 419), size.constrain(createVideoConstraints(0, 1, maxCodecSize)));
+        Assert.assertEquals(new Size(400, 419), size.constrain(createVideoConstraints(550, 1, maxCodecSize)));
+        Assert.assertEquals(new Size(400, 419), size.constrain(createVideoConstraints(500, 1, maxCodecSize)));
         Assert.assertEquals(new Size(512 * 410 / 536, 410), size.constrain(createVideoConstraints(410, 1, maxCodecSize)));
     }
 

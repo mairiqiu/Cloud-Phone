@@ -162,6 +162,22 @@ elif [[ "$mode" == retain ]]; then
   [[ "$publicfp" == "$(jq -er .fingerprint "$tmp/live.json")" ]]
   release_list | stable_tags > "$tmp/stable-tags.txt"
   [[ "$(head -n 1 "$tmp/stable-tags.txt")" == "$tag" ]] || { echo "Not newest release; no retention changes" >&2; exit 1; }
+  if [[ "${CLEANUP_LEGACY_TRIALS:-false}" == true ]]; then
+    [[ "$RELEASE_VERSION" == "1.30.0" ]]
+    for legacy in cloud-phone-adb-v0.1.0 cloud-phone-android-v1.29.1-fork.1; do
+      gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$legacy" >/dev/null
+      release_list > "$tmp/legacy-before.json"
+      if jq -e --arg t "$legacy" 'any(.[]; .tag_name == $t)' "$tmp/legacy-before.json" >/dev/null; then
+        gh release delete "$legacy" --repo "$GITHUB_REPOSITORY" --yes
+      fi
+      gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$legacy" >/dev/null
+      release_list > "$tmp/legacy-after.json"
+      if jq -e --arg t "$legacy" 'any(.[]; .tag_name == $t)' "$tmp/legacy-after.json" >/dev/null; then
+        echo "Legacy trial Release still exists: $legacy" >&2
+        exit 1
+      fi
+    done
+  fi
   tail -n +6 "$tmp/stable-tags.txt" | while IFS= read -r older; do
     [[ "$older" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$older" != "$tag" ]]
     gh release delete "$older" --repo "$GITHUB_REPOSITORY" --yes

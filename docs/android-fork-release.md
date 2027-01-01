@@ -6,9 +6,9 @@ The stable Cloud-Phone release includes the Android companion, custom scrcpy dev
 
 1. Update Android `versionName` and strictly increase `versionCode` in the application Gradle file.
 2. On the feature branch, source changes automatically run release-variant Android and scrcpy compilation and tests plus all six Go CLI builds. They do not publish.
-3. Merge the reviewed changes to main. Main pushes do not publish releases.
-4. In Actions → **Cloud-Phone release** → **Run workflow**, choose main, enter the project version (e.g. `1.30.0`) and run. The version must match Android versionName. The workflow prepares and verifies all downloadable assets before publishing a single `v<version>` Release. A rerun of the exact same commit reuses existing verified assets, never overwrites them.
-5. When enabled, F-Droid includes this version and up to four preceding stable APKs; all are distributed byte-for-byte with the original APK signer. After both Release and Pages deployment are verified, the workflow retains the five newest stable Release objects. Git tags/source history and unrelated releases are never removed.
+3. Merge the reviewed changes to main. Ordinary main pushes do not publish releases.
+4. In Actions → **Cloud-Phone release** → **Run workflow**, choose main, enter the project version (e.g. `1.30.0`) and run. Alternatively, commit just `.release/request.json` to main (for example `{"version":"1.30.0"}`); that explicit one-file commit is itself a manual release request, and the exact commit is built. The version must match Android versionName. The workflow prepares and verifies all downloadable assets before publishing a single `v<version>` Release. A rerun of the exact same commit reuses existing verified assets, never overwrites them.
+5. When enabled, F-Droid includes this version and up to four preceding stable APKs; all are distributed byte-for-byte with the original APK signer. After both Release and Pages deployment are verified, the workflow retains the five newest stable Release objects. Git tags/source history and unrelated releases are never removed. The initial 1.30.0 request may explicitly opt in to cleaning the two historical trial Releases via `"cleanupLegacyTrials":true`, only after both the unified Release and F-Droid Pages are verified.
 
 ## Download assets
 

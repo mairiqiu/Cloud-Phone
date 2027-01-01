@@ -2,11 +2,16 @@ name: Cloud-Phone release
 
 on:
   push:
-    branches: [feature/remote-device-access]
+    branches: [main, feature/remote-device-access]
     paths:
+      - '.release/request.json'
       - 'frontend/android/**'
       - 'backend/source/scrcpy/**'
       - 'tools/cloud-phone-adb/**'
+      - 'frontend/web/package.json'
+      - 'frontend/web/package-lock.json'
+      - 'backend/node/package.json'
+      - 'backend/node/package-lock.json'
       - '.github/workflows/project-release.yml'
       - '.github/scripts/build-fdroid-repo.sh'
       - '.github/scripts/project-release.sh'
@@ -35,12 +40,49 @@ jobs:
       published: ${{ steps.publish.outputs.published }}
       pages_ready: ${{ steps.pages.outputs.ready }}
       tag: ${{ steps.publish.outputs.tag }}
+      version: ${{ steps.request.outputs.version }}
+      cleanup_legacy_trials: ${{ steps.request.outputs.cleanup_legacy_trials }}
     steps:
       - name: Fetch exact source archive
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
+      - name: Resolve explicit main release request
+        id: request
+        if: github.ref == 'refs/heads/main'
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # GitHub's Actions push payload does not expose changed paths reliably.
+          # A release-request push must be an exact one-file commit to main.
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if ! gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" | jq -e '.files | length == 1 and .[0].filename == ".release/request.json" and (.[0].status == "added" or .[0].status == "modified")' >/dev/null; then
+              echo "Ordinary main commit; no release requested."
+              exit 0
+            fi
+          fi
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+              request = {"version": os.environ["MANUAL_VERSION"]}
+          elif os.environ["GITHUB_EVENT_NAME"] == "push":
+              request = json.loads(pathlib.Path(".release/request.json").read_text())
+          else:
+              raise SystemExit("Unsupported release trigger")
+          if not isinstance(request, dict) or set(request) - {"version", "cleanupLegacyTrials"}:
+              raise SystemExit("Invalid release request schema")
+          version = request.get("version")
+          cleanup = request.get("cleanupLegacyTrials", False)
+          if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit("Release version must be x.y.z")
+          if type(cleanup) is not bool or (cleanup and version != "1.30.0"):
+              raise SystemExit("Legacy cleanup is allowed only for the explicit initial 1.30.0 request")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"version={version}\ncleanup_legacy_trials={str(cleanup).lower()}\n")
+          PY
       - name: Set up JDK
         uses: actions/setup-java@v5
         with:
@@ -57,14 +99,17 @@ jobs:
           test -s app/build/outputs/apk/release/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | sed -n '1p'
       - name: Verify requested project version
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        if: steps.request.outputs.version != ''
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ steps.request.outputs.version }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/android-version.txt"
           grep -F "versionName='$RELEASE_VERSION'" "$RUNNER_TEMP/android-version.txt"
+          for package in frontend/web/package.json backend/node/package.json; do
+            [[ "$(jq -er .version "$package")" == "$RELEASE_VERSION" ]]
+          done
       - name: Compile and test matching scrcpy Android server
         working-directory: backend/source/scrcpy
         run: |
@@ -114,7 +159,7 @@ jobs:
             (cd "$work" && zip -q "$output/$name.zip" "$exe" README.md)
           done
       - name: Sign with existing dedicated release key
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        if: steps.request.outputs.version != ''
         id: signing
         shell: bash
         env:
@@ -178,7 +223,7 @@ jobs:
         id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ steps.request.outputs.version }}
         run: bash .github/scripts/project-release.sh prepare
       - name: Set up Python for F-Droid repository
         if: steps.signing.outputs.signed == 'true' && vars.FDROID_PAGES_ENABLED == 'true'
@@ -207,7 +252,7 @@ jobs:
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ steps.request.outputs.version }}
         run: bash .github/scripts/project-release.sh publish
 
   deploy-fdroid-pages:
@@ -239,5 +284,6 @@ jobs:
       - name: Retain five latest stable releases (never delete Git tags)
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          CLEANUP_LEGACY_TRIALS: ${{ needs.build.outputs.cleanup_legacy_trials }}
         run: bash .github/scripts/project-release.sh retain
