@@ -13,13 +13,14 @@ import {
 import { CanvasFitLayout } from "./canvas-fit.js";
 import { ACCEL_CANDIDATES, pickSupportedConfig } from "./h264-decoder-config.js";
 import { createKeyframeGuard } from "./h264-keyframe-guard.js";
+import { WeakNetworkH264Decoder } from "./weak-network-h264-decoder.js";
 
 export class WsScrcpyAnnexBPlayer {
   static isSupported() {
     return typeof VideoDecoder === "function";
   }
 
-  constructor(canvas) {
+  constructor(canvas, { weakNetworkLowLatency = false } = {}) {
     this.canvas = canvas;
     this.ctx =
       canvas.getContext("2d", { alpha: false, desynchronized: true }) ||
@@ -45,7 +46,34 @@ export class WsScrcpyAnnexBPlayer {
       requestKeyframe: () => this.onNeedKeyframe?.(),
     });
 
-    this.#createDecoder();
+    this.onLowLatencyEvent = null;
+    this.weakDecoder = weakNetworkLowLatency === true
+      ? new WeakNetworkH264Decoder({
+          output: (frame) => this.#queueFrame(frame),
+          discardOutput: () => this.#discardPendingFrame(),
+          requestKeyframe: () => this.onNeedKeyframe?.(),
+          report: (reason, stats) => {
+            this.lastError = this.weakDecoder?.lastError || "";
+            this.onLowLatencyEvent?.(reason, stats);
+          },
+        })
+      : null;
+    if (!this.weakDecoder) this.#createDecoder();
+  }
+
+  #discardPendingFrame() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+    if (this.pendingFrame) {
+      this.pendingFrame.close();
+      this.pendingFrame = null;
+    }
+  }
+
+  handleWeakNetworkReset(requestKeyframe) {
+    this.weakDecoder?.proxyReset(requestKeyframe);
   }
 
   #createDecoder() {
@@ -236,6 +264,12 @@ export class WsScrcpyAnnexBPlayer {
       return;
     }
 
+    if (this.weakDecoder) {
+      this.weakDecoder.pushFrame(bytes);
+      this.lastError = this.weakDecoder.lastError;
+      return;
+    }
+
     this.#cacheParameterSets(bytes);
     const firstType = annexBNalTypeAt(bytes, 0);
 
@@ -266,6 +300,9 @@ export class WsScrcpyAnnexBPlayer {
   }
 
   destroy() {
+    this.weakDecoder?.destroy();
+    this.weakDecoder = null;
+    this.onLowLatencyEvent = null;
     this.keyframe.clear();
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);

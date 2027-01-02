@@ -5,6 +5,7 @@ import { NCollapse, NSpin, NText } from "naive-ui";
 import { useAppFeedback } from "../../composables/useAppFeedback.js";
 import { useMirrorCastOptions } from "../../composables/useMirrorCastOptions.js";
 import { createDefaultMirrorSettings } from "../../utils/mirror-cast-defaults.js";
+import { readWeakNetworkPreference, saveWeakNetworkPreference } from "../../utils/weak-network-mode.js";
 import { nextPreviewRotationDeg } from "../../utils/canvas-rotation.js";
 import {
   applyAudioCodeSelection,
@@ -36,6 +37,13 @@ const props = defineProps({
 const emit = defineEmits(["settings-change"]);
 
 const settings = reactive(createDefaultMirrorSettings());
+settings.video.weakNetworkLowLatency = readWeakNetworkPreference(props.serial);
+watch(() => props.serial, (serial) => {
+  settings.video.weakNetworkLowLatency = readWeakNetworkPreference(serial);
+});
+watch(() => settings.video.weakNetworkLowLatency, (enabled) => {
+  saveWeakNetworkPreference(props.serial, enabled);
+});
 const expandedPanels = ref(["video", "audio", "device", "screen"]);
 
 const {
@@ -165,6 +173,7 @@ defineExpose({ getSettings, stepPreviewRotationDeg });
           <NCollapse v-model:expanded-names="expandedPanels">
             <MirrorCastVideoSection
               :video="settings.video"
+              :casting="casting"
               :video-encoders="videoEncoders"
               :encoders-loading="encodersLoading"
               :encoders-error="encodersError"

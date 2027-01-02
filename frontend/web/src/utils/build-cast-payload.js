@@ -8,11 +8,16 @@ export function buildCastPayloadFromMirrorSettings(
 ) {
   const maxSize = maxSizeFromMirrorVideo(settings.video);
   const videoDisabled = settings.video?.disabled === true;
+  // True-only wire flag; the default/disabled/unsupported JSON stays unchanged.
+  const { weakNetworkLowLatency, ...video } = settings.video ?? {};
+  const lowLatency = weakNetworkLowLatency === true && !videoDisabled
+    && String(video.codec ?? "h264").toLowerCase() === "h264";
 
   return {
     castMode: "mirror",
     maxSize,
-    mirror: { ...settings, deviceSdk },
+    mirror: { ...settings, video, deviceSdk },
+    ...(lowLatency ? { weakNetworkLowLatency: true } : {}),
     deviceSdk,
     video: !videoDisabled,
     control: true,

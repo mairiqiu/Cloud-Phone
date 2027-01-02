@@ -13,6 +13,7 @@ import { parseCastErrorMessage } from "../../utils/cast-error-message.js";
 import { serializeChangeStreamParameters, videoSettingsFromCastOptions } from "../../utils/ws-scrcpy-video-settings.js";
 import { serializeResetVideo } from "../../utils/ws-scrcpy-control.js";
 import { WsScrcpyAnnexBPlayer } from "../../utils/ws-scrcpy-annexb-player.js";
+import { isWeakNetworkMirrorCast, parseWeakNetworkVideoReset } from "../../utils/weak-network-mode.js";
 import { WsScrcpyAudioCanvas, isScrcpyAudioPacket } from "../../utils/ws-scrcpy-audio-canvas.js";
 import { WsScrcpyAudioPlayback } from "../../utils/ws-scrcpy-audio-playback.js";
 
@@ -23,9 +24,14 @@ export function createCastStreamConnection({ ctx, canvasRef, castOptionsRef, soc
 
   function openWebSocket(serial) {
     return new Promise((resolve, reject) => {
-      socketApi.close();
-
       const castOptions = unref(castOptionsRef) ?? {};
+      const weakNetworkLowLatency = isWeakNetworkMirrorCast(castOptions);
+      // Closing the previous socket clears metadata; retain the current
+      // negotiated sessionKey/wsPath for this explicit per-connection opt-in.
+      const sessionMeta = ctx.sessionMeta.value;
+      socketApi.close();
+      if (weakNetworkLowLatency) ctx.sessionMeta.value = sessionMeta;
+
       const canvas = canvasRef.value;
 
       if (!canvas) {
@@ -34,14 +40,35 @@ export function createCastStreamConnection({ ctx, canvasRef, castOptionsRef, soc
       }
 
       const audioOnly = isAudioOnlyCast(castOptions);
-      const nextPlayer = audioOnly ? new WsScrcpyAudioCanvas(canvas) : new WsScrcpyAnnexBPlayer(canvas);
+      const nextPlayer = audioOnly
+        ? new WsScrcpyAudioCanvas(canvas)
+        : new WsScrcpyAnnexBPlayer(canvas, { weakNetworkLowLatency });
       ctx.player.value = nextPlayer;
       nextPlayer.onFirstFrameRendered = frameState.markFirstFrameRendered;
+      if (weakNetworkLowLatency) {
+        appendStartupLog("弱网低延迟模式已开启（优先最新画面，等待完整关键帧恢复）");
+        let lastMetricsAt = -Infinity;
+        const labels = {
+          "proxy-wait": "代理等待关键帧", "proxy-boundary": "代理关键帧恢复边界",
+          "decode-backlog": "浏览器解码积压", "configure-backlog": "配置期间积压",
+          "recovered": "关键帧恢复完成", "summary": "会话统计",
+        };
+        nextPlayer.onLowLatencyEvent = (reason, stats) => {
+          const now = Date.now();
+          if (reason !== "summary" && now - lastMetricsAt < 5000) return;
+          lastMetricsAt = now;
+          appendStartupLog("弱网低延迟：" + (labels[reason] || reason)
+            + "，恢复 " + stats.resyncs + " 次，丢弃待解码 " + stats.discardedDecodeQueue
+            + " / 待配置 " + stats.discardedPending + " / 依赖帧 " + stats.discardedDeltas
+            + "，关键帧请求 " + stats.keyframeRequests + "，最大解码队列 " + stats.maxDecodeQueue);
+        };
+      }
       if (!audioOnly && typeof nextPlayer.onNeedKeyframe !== "undefined") {
         // 丢包后请求关键帧要限速：设备端每次 RESET_VIDEO 都会真的重编一帧，
         // 连发会把弱网变成反复卡顿。
         let lastResetAt = 0;
         nextPlayer.onNeedKeyframe = () => {
+          if (weakNetworkLowLatency && ctx.player.value !== nextPlayer) return;
           const now = Date.now();
           if (now - lastResetAt < 2000) {
             return;
@@ -65,8 +92,9 @@ export function createCastStreamConnection({ ctx, canvasRef, castOptionsRef, soc
           ? new WsScrcpyAudioPlayback()
           : null;
 
-      ctx.socket = new WebSocket(buildCastWebSocketUrl(serial, ctx.sessionMeta.value));
+      ctx.socket = new WebSocket(buildCastWebSocketUrl(serial, ctx.sessionMeta.value, weakNetworkLowLatency));
       ctx.socket.binaryType = "arraybuffer";
+      const socket = ctx.socket;
 
       let settled = false;
       let videoPipeLive = false;
@@ -189,7 +217,13 @@ export function createCastStreamConnection({ ctx, canvasRef, castOptionsRef, soc
       });
 
       ctx.socket.addEventListener("message", (event) => {
+        if (weakNetworkLowLatency && (ctx.socket !== socket || ctx.player.value !== nextPlayer)) return;
         if (typeof event.data === "string") {
+          const reset = weakNetworkLowLatency && parseWeakNetworkVideoReset(event.data);
+          if (reset) {
+            nextPlayer.handleWeakNetworkReset(reset.requestKeyframe);
+            return;
+          }
           const castError = parseCastErrorMessage(event.data);
           if (castError) {
             const friendly = formatCastErrorForUser(castError);

@@ -16,6 +16,10 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  casting: {
+    type: Boolean,
+    default: false,
+  },
   encodersLoading: {
     type: Boolean,
     default: false,
@@ -81,6 +85,20 @@ const encoderHelp = computed(() => {
           :disabled="video.disabled || !encoderOptions.length"
           placeholder="选择编码器"
         />
+      </MirrorSettingRow>
+
+      <MirrorSettingRow
+        label="弱网低延迟模式"
+        help="公网/高延迟/弱网建议开启，优先最新画面、可能降低平滑度；内网正常保持关闭。仅 H.264 镜像投屏生效。"
+        variant="checkbox"
+      >
+        <template #control>
+          <NSwitch
+            v-model:value="video.weakNetworkLowLatency"
+            :disabled="casting || video.disabled || video.codec !== 'h264'"
+            aria-label="弱网低延迟模式"
+          />
+        </template>
       </MirrorSettingRow>
 
       <MirrorSettingRow

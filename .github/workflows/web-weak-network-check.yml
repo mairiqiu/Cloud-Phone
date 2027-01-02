@@ -1,0 +1,55 @@
+name: Web opt-in weak-network low-latency validation
+on:
+  push:
+    branches: [fix/web-weak-network-low-latency]
+    paths: ['frontend/web/**', '.github/workflows/web-weak-network-check.yml']
+  pull_request:
+    branches: [main]
+    paths: ['frontend/web/**', '.github/workflows/web-weak-network-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Build and unit-test all frontend changes
+        working-directory: frontend/web
+        run: |
+          npm ci --no-audit --no-fund
+          node --test tests/*.test.mjs
+          npm run build
+      - name: Install pinned browser and real H.264 fixture tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/weak-test" --ignore-scripts --no-audit --no-fund playwright-core@1.66.0
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk ffmpeg
+      - name: Install real WebKit engine
+        if: matrix.engine == 'webkit'
+        run: node "$RUNNER_TEMP/weak-test/node_modules/playwright-core/cli.js" install --with-deps webkit
+      - name: Real Chromium H.264 decode, congestion and UI opt-in
+        if: matrix.engine == 'chromium'
+        working-directory: frontend/web
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/weak-test/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/weak-shots" node tests/weak-network-mode.browser.mjs
+      - name: Existing mirror fullscreen/control regressions
+        working-directory: frontend/web
+        env:
+          TEST_ENGINE: ${{ matrix.engine }}
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/weak-test/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/fullscreen-shots" node tests/mirror-fullscreen.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weak-network-${{ matrix.engine }}
+          path: |
+            ${{ runner.temp }}/weak-shots/*.png
+            ${{ runner.temp }}/fullscreen-shots/*.png

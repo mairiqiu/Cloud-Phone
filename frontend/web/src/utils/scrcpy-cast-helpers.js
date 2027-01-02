@@ -13,7 +13,17 @@ export function isCastAudioEnabled(castOptions) {
   return castOptions?.audio === true;
 }
 
-export function buildCastWebSocketUrl(serial, sessionKeyOrMeta) {
+// Each browser connection opts in separately even when it shares an upstream
+// cast session. Never trust a previous consumer's flag in an inherited wsPath.
+function withWeakNetworkFlag(rawUrl, enabled) {
+  if (enabled !== true && !rawUrl.includes("weakNetworkLowLatency")) return rawUrl;
+  const url = new URL(rawUrl);
+  if (enabled === true) url.searchParams.set("weakNetworkLowLatency", "1");
+  else url.searchParams.delete("weakNetworkLowLatency");
+  return url.toString();
+}
+
+export function buildCastWebSocketUrl(serial, sessionKeyOrMeta, weakNetworkLowLatency = false) {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = window.location.host;
 
@@ -21,19 +31,19 @@ export function buildCastWebSocketUrl(serial, sessionKeyOrMeta) {
   if (sessionKeyOrMeta && typeof sessionKeyOrMeta === "object") {
     const wsPath = sessionKeyOrMeta.wsPath;
     if (typeof wsPath === "string" && wsPath.startsWith("/")) {
-      return `${protocol}//${host}${wsPath}`;
+      return withWeakNetworkFlag(`${protocol}//${host}${wsPath}`, weakNetworkLowLatency);
     }
     const key = sessionKeyOrMeta.sessionKey;
     if (key && key !== serial) {
-      return `${protocol}//${host}/api/devices/${encodeURIComponent(serial)}/cast/ws?sessionKey=${encodeURIComponent(key)}`;
+      return withWeakNetworkFlag(`${protocol}//${host}/api/devices/${encodeURIComponent(serial)}/cast/ws?sessionKey=${encodeURIComponent(key)}`, weakNetworkLowLatency);
     }
   }
 
   if (typeof sessionKeyOrMeta === "string" && sessionKeyOrMeta && sessionKeyOrMeta !== serial) {
-    return `${protocol}//${host}/api/devices/${encodeURIComponent(serial)}/cast/ws?sessionKey=${encodeURIComponent(sessionKeyOrMeta)}`;
+    return withWeakNetworkFlag(`${protocol}//${host}/api/devices/${encodeURIComponent(serial)}/cast/ws?sessionKey=${encodeURIComponent(sessionKeyOrMeta)}`, weakNetworkLowLatency);
   }
 
-  return `${protocol}//${host}/api/devices/${encodeURIComponent(serial)}/cast/ws`;
+  return withWeakNetworkFlag(`${protocol}//${host}/api/devices/${encodeURIComponent(serial)}/cast/ws`, weakNetworkLowLatency);
 }
 
 export function buildCastWebSocketCandidates(serial, sessionKeyOrMeta) {
