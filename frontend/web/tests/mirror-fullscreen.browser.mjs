@@ -200,7 +200,7 @@ try {
     const c = await fixture(chrome, {viewport: {width: 1280,height: 800}}, "native");
     await c.button.click();
     await c.page.waitForFunction(() => document.fullscreenElement?.classList.contains("device-workspace"));
-    assert.equal(await c.workspace.locator(".device-workspace--page-fullscreen").count(), 0);
+    assert.equal(await c.page.locator(".device-workspace--page-fullscreen").count(), 0);
     assert.equal(await c.button.innerText(), "退出全屏");
     await tapCanvas(c, false);
     await capture(c.page, "chromium-native");
@@ -248,10 +248,12 @@ try {
     });
     await w.page.setViewportSize({width:844,height:390});
     await assertPageFullscreen(w);
+    await w.page.waitForFunction(() => document.querySelector(".device-cast-viewport__rotator")?.dataset.rotation === "90");
     await tapCanvas(w, true);
     await capture(w.page, "webkit-iphone-landscape");
     await w.page.setViewportSize({width:390,height:844});
     await assertPageFullscreen(w);
+    await w.page.waitForFunction(() => document.querySelector(".device-cast-viewport__rotator")?.dataset.rotation === "0");
     await w.button.click();
     await assertExited(w);
     await w.button.click();

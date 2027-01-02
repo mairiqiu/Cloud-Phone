@@ -79,7 +79,8 @@ const compactFullscreen = computed(() => isMobileLayout.value ||
   (isPageFullscreen.value && (navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches)));
 const fullscreenLayoutMode = ref("portrait");
 const fullscreenAutoRotationDeg = ref(0);
-let fullscreenRotationApplied = false;
+let fullscreenRotationKey = "";
+let fullscreenRotationQueued = false;
 const screenLongHorizontal = ref(window.innerWidth >= window.innerHeight);
 const fullscreenMobileToolbarActionIds = new Set([
   "recents",
@@ -491,30 +492,38 @@ function updateFullscreenLayoutMode() {
   fullscreenLayoutMode.value = currentLongHorizontal ? "landscape" : "portrait";
   if (isPageFullscreen.value) screenLongHorizontal.value = currentLongHorizontal;
 
-  // Mobile fullscreen: rotate preview (0/90) to minimize black bars (maximize scale).
+  // Mobile fullscreen: rotate preview (0/90) to minimize black bars.
+  // Wait for the page-fullscreen class/visual viewport styles to take effect
+  // before measuring the actual stage, including its safe-area padding.
   if (!(compactFullscreen.value && isViewportFullscreen.value)) {
     fullscreenAutoRotationDeg.value = 0;
-    fullscreenRotationApplied = false;
+    fullscreenRotationKey = "";
     return;
   }
-
-  const targetSize = castViewportRef.value?.getEffectiveScreenSize?.() ?? { width: 0, height: 0 };
-  const targetW = Math.max(0, Number(targetSize.width) || 0);
-  const targetH = Math.max(0, Number(targetSize.height) || 0);
-  if (!targetW || !targetH || !currentWidth || !currentHeight) {
-    fullscreenAutoRotationDeg.value = 0;
-    return;
-  }
-
-  const scale0 = Math.min(currentWidth / targetW, currentHeight / targetH);
-  const scale90 = Math.min(currentWidth / targetH, currentHeight / targetW);
-  const rotation = scale90 > scale0 ? 90 : 0;
-  // applyPreviewRotation itself emits a resize; don't create a resize loop.
-  if (!fullscreenRotationApplied || fullscreenAutoRotationDeg.value !== rotation) {
-    fullscreenAutoRotationDeg.value = rotation;
-    fullscreenRotationApplied = true;
-    castViewportRef.value?.applyPreviewRotation?.(rotation);
-  }
+  if (fullscreenRotationQueued) return;
+  fullscreenRotationQueued = true;
+  void nextTick(() => {
+    fullscreenRotationQueued = false;
+    if (!(compactFullscreen.value && isViewportFullscreen.value)) return;
+    const stage = castViewportRef.value?.$el;
+    const stageWidth = stage?.clientWidth || 0;
+    const stageHeight = stage?.clientHeight || 0;
+    const targetSize = castViewportRef.value?.getEffectiveScreenSize?.() ?? { width: 0, height: 0 };
+    const targetW = Math.max(0, Number(targetSize.width) || 0);
+    const targetH = Math.max(0, Number(targetSize.height) || 0);
+    if (!targetW || !targetH || !stageWidth || !stageHeight) return;
+    const scale0 = Math.min(stageWidth / targetW, stageHeight / targetH);
+    const scale90 = Math.min(stageWidth / targetH, stageHeight / targetW);
+    const rotation = scale90 > scale0 ? 90 : 0;
+    // Rotated preview dimensions depend on the stage dimensions. Reapply on
+    // real resize, but not on the synthetic resize applyPreviewRotation emits.
+    const key = `${rotation}:${stageWidth}x${stageHeight}`;
+    if (fullscreenRotationKey !== key) {
+      fullscreenRotationKey = key;
+      fullscreenAutoRotationDeg.value = rotation;
+      castViewportRef.value?.applyPreviewRotation?.(rotation);
+    }
+  });
 }
 
 async function toggleMobileCastOptions() {
@@ -619,7 +628,7 @@ async function handleViewportFullscreenChange(isFullscreen, mode = null) {
       restoreMobileCastOptions = null;
     }
     fullscreenAutoRotationDeg.value = 0;
-    fullscreenRotationApplied = false;
+    fullscreenRotationKey = "";
     const restoreRotation = castOptions.value?.mirror?.video?.rotationDeg ?? 0;
     castViewportRef.value?.applyPreviewRotation?.(restoreRotation);
   }
