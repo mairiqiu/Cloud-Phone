@@ -10,6 +10,8 @@ import { suggestDpi } from "./mirror-cast-constants.js";
  * @param {Record<string, unknown>} screen
  */
 export function isNewDisplayEnabled(screen = {}) {
+  // Older settings used the literal "off" rather than the current empty selector.
+  if (String(screen.newDisplaySelect ?? "").trim() === "off") return false;
   return Boolean(screen.useNewDisplay) || isNewDisplaySelectActive(screen.newDisplaySelect);
 }
 
@@ -17,9 +19,9 @@ export function isNewDisplayEnabled(screen = {}) {
  * @param {string} select
  */
 export function isNewDisplaySelectActive(select) {
-  const value = String(select ?? "");
+  const value = String(select ?? "").trim();
 
-  return value !== "" && value !== NEW_DISPLAY_OFF;
+  return value !== "" && value !== NEW_DISPLAY_OFF && value !== "off";
 }
 
 /**
@@ -34,7 +36,8 @@ export function findNewDisplayPreset(presetValue) {
  * @param {string} selectValue
  */
 export function applyNewDisplaySelect(screen, selectValue) {
-  const value = String(selectValue ?? "");
+  const raw = String(selectValue ?? "").trim();
+  const value = raw === "off" ? NEW_DISPLAY_OFF : raw;
 
   screen.newDisplaySelect = value;
 

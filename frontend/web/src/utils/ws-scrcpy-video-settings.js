@@ -84,7 +84,8 @@ export function videoSettingsFromCastOptions(castOptions = {}, sessionMeta = nul
   const merged = {
     ...sessionCast,
     ...castOptions,
-    maxSize: castOptions.maxSize || sessionCast.maxSize,
+    maxSize: castOptions.maxSize ??
+      (castOptions.mirror?.video?.resolution != null ? undefined : sessionCast.maxSize),
     mirror: castOptions.mirror ?? sessionCast.mirror,
     castMode: castOptions.castMode ?? sessionCast.castMode,
   };

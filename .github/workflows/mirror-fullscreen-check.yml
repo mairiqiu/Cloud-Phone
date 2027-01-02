@@ -1,7 +1,7 @@
 name: Web mirror fullscreen compatibility
 on:
   push:
-    branches: [fix/ios-cast-fullscreen]
+    branches: [fix/ios-cast-fullscreen, fix/mirror-resolution-budget]
     paths: ['frontend/web/**', '.github/workflows/mirror-fullscreen-check.yml']
   pull_request:
     branches: [main]

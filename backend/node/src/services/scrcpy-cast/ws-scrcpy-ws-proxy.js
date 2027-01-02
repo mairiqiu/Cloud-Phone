@@ -5,6 +5,7 @@ import { getCastSession } from "./session-store.js";
 import { appendCastStartupLog } from "./startup-log.js";
 import { summarizeWsPacket } from "./ws-packet-summary.js";
 import { connectRemoteWebSocket } from "./ws-scrcpy-ws-proxy-connect.js";
+import { createWeakNetworkVideoPolicy } from "./weak-network-video.js";
 import {
   CLIENT_BACKLOG_DROP_BYTES,
   isLikelyKeyframeAnnexB,
@@ -17,7 +18,7 @@ import {
  * Proxy a browser WebSocket to a device WebSocket endpoint.
  * @param {import("ws").WebSocket} clientWs
  * @param {string} remoteUrl
- * @param {{ prefetchedClientMessages?: unknown[], serial?: string, shouldAbort?: () => boolean }} [options]
+ * @param {{ prefetchedClientMessages?: unknown[], serial?: string, shouldAbort?: () => boolean, weakNetworkLowLatency?: boolean, videoBitRate?: number }} [options]
  */
 export async function proxyWebSocket(clientWs, remoteUrl, options = {}) {
   const serial = options.serial ?? "-";
@@ -98,6 +99,24 @@ export async function proxyWebSocket(clientWs, remoteUrl, options = {}) {
     throw error;
   }
 
+  const weakNetwork = options.weakNetworkLowLatency === true
+    ? createWeakNetworkVideoPolicy({
+        bitRate: options.videoBitRate,
+        getBufferedAmount: () => clientWs.bufferedAmount,
+        sendBinary: (data, done) => {
+          if (clientWs.readyState === WS.OPEN) clientWs.send(data, { compress: false }, done);
+          else done?.();
+        },
+        sendResetNotice: (requestKeyframe) => {
+          if (clientWs.readyState === WS.OPEN) {
+            clientWs.send(JSON.stringify({ type: "weak_network_video_reset", requestKeyframe }), { compress: false });
+          }
+        },
+      })
+    : null;
+  const weakNetworkTimer = weakNetwork ? setInterval(() => weakNetwork.tick(), 100) : null;
+  weakNetworkTimer?.unref();
+
   const forwardRemoteToClient = (data) => {
     if (closed) {
       return;
@@ -110,6 +129,12 @@ export async function proxyWebSocket(clientWs, remoteUrl, options = {}) {
         clientReadyState: clientWs.readyState,
         packet: summarizeWsPacket(data),
       });
+      return;
+    }
+
+    if (weakNetwork) {
+      logProxyPacket(serial, "remote_to_client", data, counters);
+      weakNetwork.admit(data);
       return;
     }
 
@@ -138,6 +163,8 @@ export async function proxyWebSocket(clientWs, remoteUrl, options = {}) {
     }
 
     closed = true;
+    if (weakNetworkTimer) clearInterval(weakNetworkTimer);
+    weakNetwork?.dispose();
     clientWs.off("message", onClientMessage);
     detachRemoteMessage?.();
     detachRemoteMessage = null;
@@ -147,6 +174,7 @@ export async function proxyWebSocket(clientWs, remoteUrl, options = {}) {
       code,
       reason: reason || undefined,
       stats: counters,
+      ...(weakNetwork ? { weakNetwork: weakNetwork.snapshot() } : {}),
       queueRemaining: clientQueue.length,
     });
 

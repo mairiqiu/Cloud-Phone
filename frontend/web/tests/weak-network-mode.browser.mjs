@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { once } from "node:events";
 import { mkdir, readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -52,15 +54,27 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const origin="http://127.0.0.1:"+server.address().port;
-let browser;
+const actualProxy = process.env.REAL_WEAK_PROXY === "1";
+let browser, bridgeServer, deviceServer;
 try{
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,args:["--autoplay-policy=no-user-gesture-required"]});
   const context=await browser.newContext({viewport:{width:1280,height:900}});
   const page=await context.newPage();
   page.setDefaultTimeout(15000);
-  const calls={starts:[],socketUrls:[],resets:0,touch:0,stops:0};
+  const calls={starts:[],socketUrls:[],resets:0,touch:0,stops:0,notices:[],audio:0,binary:0};
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
+  page.on("websocket",ws=>{
+    if (actualProxy) calls.socketUrls.push(ws.url());
+    ws.on("framereceived", ({payload})=>{
+      if(typeof payload==="string"){
+        try{const data=JSON.parse(payload);if(data.type==="weak_network_video_reset")calls.notices.push(data.requestKeyframe);}catch{}
+      }else{
+        calls.binary++;
+        if(Buffer.from(payload).subarray(0,12).equals(Buffer.from("scrcpy_audio")))calls.audio++;
+      }
+    });
+  });
   await page.addInitScript(()=>{
     sessionStorage.setItem("cloud-phone-api-session-key",btoa("0".repeat(32)));
   });
@@ -89,11 +103,11 @@ try{
     await route.fulfill({json:data[pathname]||{success:true}});
   });
   let activeWs;
-  await page.routeWebSocket("**/api/devices/weak-fixture/cast/ws**",ws=>{
-    calls.socketUrls.push(ws.url());
+  let buffered=0;
+  function attachProducer(ws, onMessage){
     activeWs=ws;
     let sent=false;
-    ws.onMessage(data=>{
+    onMessage(data=>{
       if(typeof data==="string")return;
       const b=Buffer.from(data);
       if(b[0]===17) calls.resets++;
@@ -104,11 +118,40 @@ try{
         if(calls.starts.at(-1)?.weakNetworkLowLatency===true)ws.send(red.key);
         else {
           ws.send(red.sps); ws.send(red.pps);
-          setTimeout(()=>ws.send(red.legacyIdr),350);
+          setTimeout(()=>{if(!actualProxy||ws.readyState===1)ws.send(red.legacyIdr);},350);
         }
       }
     });
-  });
+  }
+  if(actualProxy){
+    // Same real server proxy and policy used in device-cast-ws.js. Only the
+    // physical scrcpy stream and congestion gauge are deterministic fixtures.
+    // Both sides use actual TCP/WebSocket connections to the local servers.
+    const backend=new URL("../../../backend/node/",import.meta.url);
+    const requireBackend=createRequire(new URL("package.json",backend));
+    const {WebSocketServer}=requireBackend("ws");
+    const {proxyWebSocket}=await import(new URL("src/services/scrcpy-cast/ws-scrcpy-ws-proxy.js",backend));
+    const {shouldUseWeakNetworkVideo}=await import(new URL("src/services/scrcpy-cast/weak-network-video.js",backend));
+    const {resolveCastServerOptions}=await import(new URL("src/services/scrcpy-cast/cast-options.js",backend));
+    deviceServer=new WebSocketServer({host:"127.0.0.1",port:0});
+    await once(deviceServer,"listening");
+    deviceServer.on("connection",ws=>attachProducer(ws,cb=>ws.on("message",cb)));
+    bridgeServer=new WebSocketServer({server});
+    bridgeServer.on("connection",(front,request)=>{
+      const optIn=new URL(request.url,origin).searchParams.get("weakNetworkLowLatency")==="1";
+      const cast=calls.starts.at(-1);
+      const castOptions={...resolveCastServerOptions(cast),castMode:cast.castMode};
+      // Inject only the local backlog gauge, as the backend's deterministic
+      // congestion test does; this is not a measured WAN/TCP latency.
+      Object.defineProperty(front,"bufferedAmount",{get:()=>buffered});
+      void proxyWebSocket(front,"ws://127.0.0.1:"+deviceServer.address().port+"/",{
+        serial:device.serial,weakNetworkLowLatency:shouldUseWeakNetworkVideo({castOptions},optIn),
+        videoBitRate:castOptions.videoBitRate,
+      }).catch(error=>{errors.push("proxy fixture: "+error.message);});
+    });
+  }else{
+    await page.routeWebSocket("**/api/devices/weak-fixture/cast/ws**",ws=>{calls.socketUrls.push(ws.url());attachProducer(ws,cb=>ws.onMessage(cb));});
+  }
   async function enter(){
     await page.goto(origin);
     await page.locator(".device-card").first().waitFor();
@@ -150,10 +193,14 @@ try{
   assert.equal(Object.hasOwn(calls.starts[0],"weakNetworkLowLatency"),false);
   assert.equal(new URL(calls.socketUrls[0]).searchParams.has("weakNetworkLowLatency"),false);
   const legacyRequests=calls.resets;
-  // Legacy path sees no behavioral change: a proxy text signal is ignored.
-  activeWs.send(JSON.stringify({type:"weak_network_video_reset",requestKeyframe:true}));
+  // OFF must forward the same legacy delta at a backlog below 2 MiB.
+  // In the intercepted fixture, verify even an unexpected reset text is ignored.
+  const legacyBinary=calls.binary;
+  if(actualProxy)buffered=300_000;
+  else activeWs.send(JSON.stringify({type:"weak_network_video_reset",requestKeyframe:true}));
   activeWs.send(red.deltas[0]);
   await delay(300);
+  if(actualProxy){assert.ok(calls.binary>legacyBinary);assert.deepEqual(calls.notices,[]);buffered=0;}
   assert.equal(calls.resets,legacyRequests);
   await waitColor(0);
   await stop();
@@ -162,6 +209,10 @@ try{
   assert.equal(await switchControl().getAttribute("aria-checked"),"true");
   await enter(); // explicit setting survives reload for this origin/device
   assert.equal(await switchControl().getAttribute("aria-checked"),"true");
+  if(process.env.SHOT_DIR){
+    await mkdir(process.env.SHOT_DIR,{recursive:true});
+    await page.screenshot({path:process.env.SHOT_DIR+(actualProxy?"/proxy-weak-network-switch.png":"/chromium-weak-network-switch.png")});
+  }
   await start();
   assert.equal(calls.starts.at(-1).weakNetworkLowLatency,true);
   assert.equal(Object.hasOwn(calls.starts.at(-1).mirror.video,"weakNetworkLowLatency"),false);
@@ -172,9 +223,20 @@ try{
   // Simulate a stalled relay: after an explicit recovery boundary, dependent
   // frames are not allowed to advance the old decoder. Audio and control retain
   // their own paths. Then supply a fresh independently decodable blue IDR.
-  activeWs.send(JSON.stringify({type:"weak_network_video_reset",requestKeyframe:true}));
+  const noticesBefore=calls.notices.length;
+  let drainedAt=0;
+  if(actualProxy){
+    buffered=300_000;
+    activeWs.send(red.deltas[0]);
+    activeWs.send(red.deltas[1]);
+    await delay(250);
+    assert.equal(calls.resets,before,"do not reset while admitted bytes remain congested");
+    drainedAt=performance.now();
+    buffered=0; // actual proxy must autonomously request the new IDR
+  }else activeWs.send(JSON.stringify({type:"weak_network_video_reset",requestKeyframe:true}));
   for(let i=0;i<40 && calls.resets===before;i++)await delay(50);
   assert.equal(calls.resets,before+1);
+  const resetDelayMs=drainedAt ? Math.round(performance.now()-drainedAt) : null;
   activeWs.send(blue.deltas[0]);
   activeWs.send(Buffer.concat([Buffer.from("scrcpy_audio"),Buffer.alloc(1920)]));
   await delay(350);
@@ -183,14 +245,26 @@ try{
   await page.locator("canvas.device-cast-viewport__canvas").click({position:{x:40,y:70}});
   for(let i=0;i<20&&calls.touch===touchBefore;i++)await delay(50);
   assert.ok(calls.touch>touchBefore,"control still reaches WS while waiting for fresh IDR");
-  activeWs.send(JSON.stringify({type:"weak_network_video_reset",requestKeyframe:false}));
-  activeWs.send(blue.key);
+  if(!actualProxy)activeWs.send(JSON.stringify({type:"weak_network_video_reset",requestKeyframe:false}));
+  const freshAt=performance.now();
+  activeWs.send(blue.key); // real proxy emits boundary false itself before forwarding
+
   await waitColor(2);
+  const freshRenderMs=Math.round(performance.now()-freshAt);
   await delay(300);
   assert.equal(calls.resets,before+1,"proxy boundary false must not request another keyframe");
+  if(actualProxy){
+    assert.deepEqual(calls.notices.slice(noticesBefore),[true,false]);
+    const audioBefore=calls.audio;
+    activeWs.send(Buffer.concat([Buffer.from("scrcpy_audio"),Buffer.alloc(1920)]));
+    for(let i=0;i<30&&calls.audio===audioBefore;i++)await delay(50);
+    assert.ok(calls.audio>audioBefore,"PCM resumes after video backlog recovery");
+    console.log("PASS production UI through real Node proxy and real WS producer; injected local congestion, autonomous true/false recovery boundaries, control 17, touch, and PCM recovery.",
+      JSON.stringify({localGaugeDrainToResetMs:resetDelayMs,freshIdrToVisibleFrameMs:freshRenderMs,notices:calls.notices.slice(noticesBefore),resetMessages:calls.resets-before}));
+  }
   if(process.env.SHOT_DIR){
     await mkdir(process.env.SHOT_DIR,{recursive:true});
-    await page.screenshot({path:process.env.SHOT_DIR+"/chromium-weak-network-recovered.png"});
+    await page.screenshot({path:process.env.SHOT_DIR+(actualProxy?"/proxy-weak-network-recovered.png":"/chromium-weak-network-recovered.png")});
   }
   await stop();
   // Uncheck and reload proves default legacy mode can be restored.
@@ -234,5 +308,10 @@ try{
   await context.close();
 }finally{
   await browser?.close();
+  for(const wsServer of [bridgeServer,deviceServer]){
+    if(!wsServer)continue;
+    for(const socket of wsServer.clients)socket.terminate();
+    await new Promise(r=>wsServer.close(r));
+  }
   await new Promise(r=>server.close(r));
 }

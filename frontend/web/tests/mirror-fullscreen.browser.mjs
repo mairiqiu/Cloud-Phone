@@ -26,12 +26,12 @@ const nals = [
   "AAAAAWWIhDoRigACBlHAAEJWOAAIY8nJyddddddddddddeA=",
 ].map(nal => Buffer.from(nal, "base64"));
 
-async function fixture(browser, contextOptions, capability = "native") {
+async function fixture(browser, contextOptions, capability = "native", resolution = null) {
   const context = await browser.newContext(contextOptions);
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
-  const calls = { starts: 0, stops: 0, sockets: 0, closed: 0, touch: [], escape: [] };
+  const calls = { starts: 0, stops: 0, sockets: 0, closed: 0, touch: [], escape: [], bounds: [] };
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(capability => {
     sessionStorage.setItem("cloud-phone-api-session-key", btoa("0".repeat(32)));
@@ -101,6 +101,7 @@ async function fixture(browser, contextOptions, capability = "native") {
       const bytes = Buffer.from(data);
       if (bytes[0] === 101 && !sent) {
         sent = true;
+        calls.bounds.push([bytes.readInt16BE(10), bytes.readInt16BE(12)]);
         ws.send(Buffer.from("scrcpy_initial"));
         ws.send(nals[0]);
         ws.send(nals[1]);
@@ -129,6 +130,11 @@ async function fixture(browser, contextOptions, capability = "native") {
   }
   const workspace = page.locator(".device-workspace");
   await workspace.waitFor();
+  if (resolution) {
+    const row = workspace.locator(".mirror-setting-row").filter({ has: page.locator('label[title="分辨率"]') });
+    await row.locator(".mirror-searchable-select__trigger").first().click();
+    await page.getByRole("option", { name: resolution.label, exact: true }).click();
+  }
   await page.getByRole("button", { name: "开始投屏", exact: true }).click();
   const canvas = workspace.locator("canvas.device-cast-viewport__canvas");
   await page.waitForFunction(() => {
@@ -140,6 +146,7 @@ async function fixture(browser, contextOptions, capability = "native") {
   await button.waitFor();
   assert.equal(calls.starts, 1);
   assert.equal(calls.sockets, 1);
+  if (resolution) assert.deepEqual(calls.bounds, [[resolution.maxSize, 0]]);
   return { context, page, errors, calls, workspace, canvas, button };
 }
 
@@ -208,7 +215,8 @@ try {
   const engine = process.env.TEST_ENGINE || "both";
   if (engine !== "webkit") {
     chrome = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined, headless: true});
-    const c = await fixture(chrome, {viewport: {width: 1280,height: 800}}, "native");
+    const c = await fixture(chrome, {viewport: {width: 1280,height: 800}}, "native", {label: "540p（长边 960）", maxSize: 960});
+    console.log("PASS Chromium actual 540p UI selection emits type-101 bounds 960 × 0");
     await c.button.click();
     await c.page.waitForFunction(() => document.fullscreenElement?.classList.contains("device-workspace"));
     assert.equal(await c.page.locator(".device-workspace--page-fullscreen").count(), 0);

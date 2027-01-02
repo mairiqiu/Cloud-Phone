@@ -4,7 +4,7 @@ import {
   resolveVideoEncoderName,
   sortVideoEncoders,
 } from "./mirror-encoder-utils.js";
-import { isNewDisplayEnabled } from "./mirror-screen-utils.js";
+import { formatNewDisplayExtra, isNewDisplayEnabled } from "./mirror-screen-utils.js";
 import { buildStreamExtrasFromMirror } from "./mirror-stream-extras.js";
 
 const RESOLUTION_MAX_SIZE = Object.fromEntries(
@@ -58,19 +58,27 @@ export function videoStreamSettingsFromCastOptions(castOptions = {}) {
   const video = mirror.video ?? {};
   const screen = mirror.screen ?? {};
 
+  const explicitMaxSize = castOptions.maxSize;
+  const numericMaxSize = Number(explicitMaxSize);
   const maxSize =
-    Number(castOptions.maxSize) || maxSizeFromMirrorVideo(video) || 0;
+    explicitMaxSize !== null && explicitMaxSize !== undefined &&
+    String(explicitMaxSize).trim() !== "" && Number.isFinite(numericMaxSize) &&
+    numericMaxSize >= 0
+      ? numericMaxSize
+      : maxSizeFromMirrorVideo(video);
 
-  // Prefer explicit virtual-display size; else maxSize as width with height 0 (ws-scrcpy convention).
-  const ndW = Math.round(Number(screen.newDisplayWidth) || 0);
-  const ndH = Math.round(Number(screen.newDisplayHeight) || 0);
+  // Physical mirroring and virtual main-size mirroring use the selected longest
+  // edge. Stored virtual-display defaults are not active on physical displays.
+  // Explicit virtual displays keep their requested dimensions (including presets).
+  const newDisplay = isNewDisplayEnabled(screen);
+  const dimensions = newDisplay && formatNewDisplayExtra(screen).match(/^(\d+)x(\d+)/);
+  const ndW = dimensions ? Number(dimensions[1]) : 0;
+  const ndH = dimensions ? Number(dimensions[2]) : 0;
   const width = ndW > 0 ? ndW & ~15 : maxSize > 0 ? maxSize & ~15 : 0;
   const height = ndH > 0 ? ndH & ~15 : 0;
 
   // scrcpy uses display id NONE (-1) with --new-display; server applies new_display from codec extras.
-  const displayId = isNewDisplayEnabled(screen)
-    ? -1
-    : Number(screen.displayId ?? 0) || 0;
+  const displayId = newDisplay ? -1 : Number(screen.displayId ?? 0) || 0;
 
   const encoderList = sortVideoEncoders(castOptions.videoEncoders ?? mirror.videoEncoders ?? []);
   const encoderName = resolveVideoEncoderName(video.encoder, encoderList);
