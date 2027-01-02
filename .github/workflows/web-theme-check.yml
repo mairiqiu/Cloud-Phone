@@ -1,7 +1,7 @@
 name: Web blue-white theme visual check
 on:
   push:
-    branches: [fix/web-blue-theme]
+    branches: [integration/theme-v1.30.4, fix/web-blue-theme]
     paths: ['frontend/web/**', '.github/workflows/web-theme-check.yml']
   pull_request:
     branches: [main]
@@ -48,6 +48,10 @@ jobs:
         if: matrix.engine == 'chromium'
         working-directory: frontend/web
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/theme-test/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/nav-shots" node tests/mobile-bottom-nav.browser.mjs
+      - name: Favicon and Apple touch icon regression
+        if: matrix.engine == 'chromium'
+        working-directory: frontend/web
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/theme-test/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" node tests/web-favicon.browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,7 +1,7 @@
 name: Android branding and F-Droid preview checks
 on:
   push:
-    branches: [feature/android-branding]
+    branches: [integration/theme-v1.30.4, feature/android-branding]
     paths: ['frontend/android/**', 'scripts/generate-android-branding.py', '.github/scripts/fdroid-*.py', '.github/scripts/build-fdroid-repo.sh', '.github/scripts/test-fdroid-preview.sh', '.github/workflows/android-branding-checks.yml']
   workflow_dispatch:
 permissions:

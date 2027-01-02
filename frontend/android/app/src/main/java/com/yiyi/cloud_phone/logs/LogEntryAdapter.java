@@ -1,6 +1,5 @@
 package com.yiyi.cloud_phone.logs;
 
-import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -69,10 +68,10 @@ class LogEntryAdapter extends RecyclerView.Adapter<LogEntryAdapter.ViewHolder> {
 
         private int levelColor(String level) {
             switch (level) {
-                case AppEventLogger.LEVEL_ERROR: return 0xFFE53935;
-                case AppEventLogger.LEVEL_WARN: return 0xFFFF8F00;
-                case AppEventLogger.LEVEL_DEBUG: return 0xFF757575;
-                default: return 0xFF1E88E5;
+                case AppEventLogger.LEVEL_ERROR: return itemView.getContext().getColor(R.color.log_level_error);
+                case AppEventLogger.LEVEL_WARN: return itemView.getContext().getColor(R.color.log_level_warning);
+                case AppEventLogger.LEVEL_DEBUG: return itemView.getContext().getColor(R.color.log_level_debug);
+                default: return itemView.getContext().getColor(R.color.log_level_info);
             }
         }
     }

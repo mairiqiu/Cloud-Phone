@@ -14,7 +14,7 @@
         android:gravity="center"
         android:padding="24dp"
         android:text="@string/cast_viewport_idle"
-        android:textColor="@color/auth_text_secondary"
+        android:textColor="@color/cast_chrome_text_muted"
         android:textSize="14sp" />
 
     <TextureView
@@ -35,7 +35,7 @@
         android:id="@+id/castOverlayError"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#CC0B1220"
+        android:background="@color/cast_chrome_error_scrim"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="24dp"
@@ -60,6 +60,6 @@
         android:text="@string/cast_enter_fullscreen"
         android:textColor="@color/white"
         android:visibility="gone"
-        app:backgroundTint="#AA0B1220" />
+        app:backgroundTint="@color/cast_chrome_button" />
 
 </FrameLayout>

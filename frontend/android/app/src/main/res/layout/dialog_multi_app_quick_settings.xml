@@ -151,8 +151,8 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:max="100"
-            android:progressTint="#0078D4"
-            android:thumbTint="#0078D4" />
+            android:progressTint="@color/win11_accent"
+            android:thumbTint="@color/win11_accent" />
 
         <TextView
             android:id="@+id/textVolumeValue"
@@ -183,8 +183,8 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:max="100"
-            android:progressTint="#0078D4"
-            android:thumbTint="#0078D4" />
+            android:progressTint="@color/win11_accent"
+            android:thumbTint="@color/win11_accent" />
 
         <TextView
             android:id="@+id/textBrightnessValue"

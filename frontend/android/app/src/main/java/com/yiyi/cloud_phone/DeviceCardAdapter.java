@@ -102,7 +102,7 @@ final class DeviceCardAdapter extends RecyclerView.Adapter<DeviceCardAdapter.Hol
             super(itemView);
             imageScreenshot = itemView.findViewById(R.id.imageScreenshot);
             imagePlaceholderIcon = itemView.findViewById(R.id.imagePlaceholderIcon);
-            imagePlaceholderIcon.setImageDrawable(AppIcons.devicePlaceholder(context));
+            imagePlaceholderIcon.setImageDrawable(AppIcons.devicePlaceholder(itemView.getContext()));
             placeholderContainer = itemView.findViewById(R.id.placeholderContainer);
             textPlaceholder = itemView.findViewById(R.id.textPlaceholder);
             textStatusBadge = itemView.findViewById(R.id.textStatusBadge);
@@ -148,12 +148,14 @@ final class DeviceCardAdapter extends RecyclerView.Adapter<DeviceCardAdapter.Hol
 
             String stateLabel = DeviceFormatter.stateLabel(context, device.state);
             textStatusBadge.setText(stateLabel);
+            // Resolve badge palette using the AppCompat view context, not the system-themed
+            // application context. The user can select Light while Android is in Dark mode.
             if (device.connected) {
                 textStatusBadge.setBackgroundResource(R.drawable.bg_status_online);
-                textStatusBadge.setTextColor(context.getColor(R.color.auth_primary));
+                textStatusBadge.setTextColor(textStatusBadge.getContext().getColor(R.color.status_online_text));
             } else {
                 textStatusBadge.setBackgroundResource(R.drawable.bg_status_offline);
-                textStatusBadge.setTextColor(context.getColor(R.color.auth_text_secondary));
+                textStatusBadge.setTextColor(textStatusBadge.getContext().getColor(R.color.auth_text_secondary));
             }
 
             if (!device.connected) {

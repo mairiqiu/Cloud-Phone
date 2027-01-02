@@ -55,7 +55,7 @@ public final class AppIcons {
     }
 
     public static IconicsDrawable devicePlaceholder(Context context) {
-        return drawable(context, "cmd_cellphone", R.color.auth_text_secondary, 28);
+        return drawable(context, "cmd_cellphone", R.color.cast_chrome_text_muted, 28);
     }
 
     public static IconicsDrawable tabDevices(Context context) {

@@ -4,7 +4,7 @@
     android:id="@+id/castCanvasLogRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#E60B1220"
+    android:background="@color/cast_chrome_scrim"
     android:clickable="true"
     android:focusable="true">
 
@@ -20,7 +20,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:indeterminate="true"
-            app:indicatorColor="@color/auth_primary"
+            app:indicatorColor="@color/cast_chrome_accent"
             app:indicatorSize="40dp"
             app:trackColor="#33FFFFFF"
             app:trackThickness="4dp" />
