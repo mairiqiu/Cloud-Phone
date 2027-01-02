@@ -1,7 +1,7 @@
 /* T-434：Windows 桌面壳（windows-desktop.css）的语义色 token。
    拆出来单独放，是因为这些颜色原本是 80 处硬编码 hex / rgba，
    既要浅色保持像素级不变（light 值 == 原字面量），又要深色能整体换一套。
-   light 值 = 改造前的原值，深色值按 AA（正文 ≥4.5:1 / 图标 ≥3:1）挑选。 */
+   表面与 Windows 布局不变；强调色跟随 base.css 的蓝白品牌 token。 */
 :root,
 [data-theme="light"] {
   /* 壁纸与桌面 */
@@ -44,13 +44,13 @@
   --win-hover-fill-3: rgba(255, 255, 255, 0.78);
 
   /* 强调色（Windows 蓝） */
-  --win-accent: #0078d4;
-  --win-accent-strong: #005a9e;
-  --win-accent-taskbar: #0067c0;
-  --win-accent-soft: #e8f1fb;
-  --win-accent-tile: rgba(0, 120, 212, 0.14);
-  --win-accent-ring: rgba(0, 120, 212, 0.18);
-  --win-link: #2b6ea8;
+  --win-accent: var(--accent);
+  --win-accent-strong: var(--accent-soft);
+  --win-accent-taskbar: #356ea7;
+  --win-accent-soft: var(--brand-container);
+  --win-accent-tile: color-mix(in srgb, var(--accent) 14%, transparent);
+  --win-accent-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+  --win-link: var(--accent-soft);
 
   /* 危险色 */
   --win-danger: #c42b1c;
@@ -116,14 +116,14 @@
   --win-hover-fill-2: rgba(255, 255, 255, 0.16);
   --win-hover-fill-3: rgba(255, 255, 255, 0.14);
 
-  /* #4cc2ff on #1f2430 ≈ 7.9:1，亮蓝替代 #0078d4（深底上只有 3.1:1） */
-  --win-accent: #4cc2ff;
-  --win-accent-strong: #8fd8ff;
-  --win-accent-taskbar: #2b6fa8;
-  --win-accent-soft: rgba(76, 194, 255, 0.14);
-  --win-accent-tile: rgba(76, 194, 255, 0.2);
-  --win-accent-ring: rgba(76, 194, 255, 0.3);
-  --win-link: #8fd8ff;
+  /* 深色组件使用与主界面一致的品牌蓝。 */
+  --win-accent: var(--accent);
+  --win-accent-strong: var(--accent-soft);
+  --win-accent-taskbar: #356ea7;
+  --win-accent-soft: var(--brand-container);
+  --win-accent-tile: color-mix(in srgb, var(--accent) 20%, transparent);
+  --win-accent-ring: color-mix(in srgb, var(--accent) 30%, transparent);
+  --win-link: var(--accent-soft);
 
   --win-danger: #ff9aa3;
   --win-danger-strong: #e81123;
@@ -133,7 +133,7 @@
 
   --win-window-bg: #1f2430;
   --win-window-border: rgba(255, 255, 255, 0.14);
-  --win-window-border-focus: rgba(76, 194, 255, 0.38);
+  --win-window-border-focus: color-mix(in srgb, var(--accent) 38%, transparent);
   --win-window-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
   --win-window-shadow-focus: 0 14px 40px rgba(0, 0, 0, 0.62);
   --win-popover-bg: rgba(30, 36, 46, 0.98);

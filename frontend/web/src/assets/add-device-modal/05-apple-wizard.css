@@ -71,13 +71,13 @@
 }
 
 .apple-wizard__step--done {
-  border-color: color-mix(in srgb, #22c55e 35%, var(--line));
-  color: #15803d;
+  border-color: color-mix(in srgb, var(--success) 35%, var(--line));
+  color: var(--success-text);
 }
 
 .apple-wizard__step--error {
   border-color: color-mix(in srgb, #ef4444 40%, var(--line));
-  color: #b91c1c;
+  color: var(--danger-text);
 }
 
 .apple-wizard__step-index {
@@ -133,15 +133,15 @@
 }
 
 .apple-wizard__checklist .is-ok {
-  color: #15803d;
+  color: var(--success-text);
 }
 
 .apple-wizard__checklist .is-fail {
-  color: #b91c1c;
+  color: var(--danger-text);
 }
 
 .apple-wizard__checklist .is-warn {
-  color: #b45309;
+  color: var(--warning);
 }
 
 .apple-wizard__hint {
@@ -154,7 +154,7 @@
 .apple-wizard__error {
   margin: 0.45rem 0 0;
   font-size: 0.78rem;
-  color: #b91c1c;
+  color: var(--danger-text);
 }
 
 .apple-wizard__form {

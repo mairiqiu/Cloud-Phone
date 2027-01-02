@@ -170,7 +170,7 @@ async function copyPath() {
   margin-left: 8px;
   border: 0;
   background: none;
-  color: var(--primary, #15803d);
+  color: var(--primary, #356ea7);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -206,8 +206,8 @@ async function copyPath() {
 .scrcpy-setup__button {
   padding: 7px 14px;
   border-radius: var(--radius-sm, 8px);
-  border: 1px solid var(--border, #cbd5e1);
-  background: var(--surface-muted, #f8fafc);
+  border: 1px solid var(--line, #cbd5e1);
+  background: var(--bg-muted, #f7fafe);
   color: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -221,7 +221,7 @@ async function copyPath() {
 .scrcpy-setup__path {
   padding: 8px 10px;
   border-radius: var(--radius-sm, 8px);
-  background: var(--surface-muted, #f1f5f9);
+  background: var(--bg-muted, #eef3f9);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   word-break: break-all;
@@ -235,7 +235,7 @@ async function copyPath() {
 }
 
 .scrcpy-setup__ok {
-  color: var(--primary, #15803d);
+  color: var(--primary, #356ea7);
 }
 
 .scrcpy-setup__error {

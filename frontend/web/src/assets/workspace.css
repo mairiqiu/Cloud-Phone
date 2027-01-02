@@ -177,14 +177,14 @@
 }
 
 .device-workspace__action--menu-open:not(:disabled) {
-  border-color: color-mix(in srgb, var(--success) 55%, var(--line));
-  background: var(--success-soft);
-  color: var(--success-text);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--brand-container);
+  color: var(--brand-on-container);
 }
 
 .device-workspace__action--menu-open:not(:disabled) .device-workspace__action-icon {
-  background: color-mix(in srgb, var(--success) 18%, transparent);
-  color: var(--success-text);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--brand-on-container);
 }
 
 .device-workspace__action {
@@ -247,17 +247,17 @@
 }
 
 .device-workspace__action:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--success) 45%, var(--line));
-  background: var(--success-soft);
-  color: var(--success-text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--brand-container);
+  color: var(--brand-on-container);
   box-shadow:
-    0 1px 0 color-mix(in srgb, var(--success) 20%, transparent),
-    0 8px 16px color-mix(in srgb, var(--success) 10%, transparent);
+    0 1px 0 color-mix(in srgb, var(--accent) 20%, transparent),
+    0 8px 16px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .device-workspace__action:hover:not(:disabled) .device-workspace__action-icon {
-  background: color-mix(in srgb, var(--success) 18%, transparent);
-  color: var(--success-text);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--brand-on-container);
 }
 
 .device-workspace__action:disabled {
@@ -276,16 +276,16 @@
 
 .device-workspace__action--hold:active:not(:disabled),
 .device-workspace__action--hold.device-workspace__action--pressed:not(:disabled) {
-  border-color: var(--success);
-  background: var(--success-soft);
-  color: var(--success-text);
+  border-color: var(--accent);
+  background: var(--brand-container);
+  color: var(--brand-on-container);
 }
 
 .device-workspace__action--hold:active:not(:disabled) .device-workspace__action-icon,
 .device-workspace__action--hold.device-workspace__action--pressed:not(:disabled)
   .device-workspace__action-icon {
-  background: color-mix(in srgb, var(--success) 28%, transparent);
-  color: var(--success-text);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--brand-on-container);
   transform: scale(0.94);
 }
 

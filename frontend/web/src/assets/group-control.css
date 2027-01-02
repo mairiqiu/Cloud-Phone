@@ -76,7 +76,7 @@
   height: 1rem;
   border: 2px solid var(--line);
   border-radius: 0.25rem;
-  color: #fff;
+  color: var(--accent-contrast);
   background: transparent;
 }
 
@@ -532,8 +532,8 @@
 }
 
 .group-control-slot--batch-follower .group-control-slot__card {
-  background: color-mix(in srgb, #22c55e 16%, var(--bg-elevated));
-  border-color: color-mix(in srgb, #16a34a 40%, var(--line));
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-elevated));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
 }
 
 .group-control-slot__badge {
@@ -671,7 +671,7 @@
 }
 
 .group-control-result-modal__item--ok {
-  background: color-mix(in srgb, #22c55e 12%, var(--bg));
+  background: color-mix(in srgb, var(--success) 12%, var(--bg));
 }
 
 .group-control-result-modal__item--fail {

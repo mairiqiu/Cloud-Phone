@@ -111,7 +111,7 @@
 
 .eyebrow {
   margin: 0 0 0.4rem;
-  color: var(--success-text);
+  color: var(--accent-soft);
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -244,7 +244,7 @@ h2 {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--success-text);
+  color: var(--accent-soft);
   text-decoration: underline;
 }
 

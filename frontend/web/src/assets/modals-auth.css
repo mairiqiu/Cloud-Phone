@@ -79,7 +79,7 @@
 }
 
 .auth-stage__card--hint h3 {
-  color: var(--success-text);
+  color: var(--accent-soft);
 }
 
 .auth-stage__steps {
@@ -137,8 +137,8 @@
   height: 3rem;
   margin-bottom: 1rem;
   border-radius: 1rem;
-  background: var(--success-soft);
-  color: var(--success-text);
+  background: var(--brand-container);
+  color: var(--brand-on-container);
 }
 
 .auth-modal__brand .app-icon {
@@ -276,8 +276,8 @@
 code {
   padding: 0.12rem 0.4rem;
   border-radius: 0.4rem;
-  background: var(--success-soft);
-  color: var(--success-text);
+  background: var(--brand-container);
+  color: var(--brand-on-container);
   font-size: 0.9em;
 }
 

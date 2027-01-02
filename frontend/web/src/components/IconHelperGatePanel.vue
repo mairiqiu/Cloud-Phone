@@ -148,9 +148,9 @@ const barPercent = computed(() =>
 .icon-helper-inline {
   margin: 0.35rem 0.85rem 0.55rem;
   padding: 0.55rem 0.65rem;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--line);
   border-radius: 0.55rem;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--bg-elevated);
 }
 
 .icon-helper-inline__row {
@@ -163,14 +163,14 @@ const barPercent = computed(() =>
 
 .icon-helper-inline__label {
   font-size: 0.8rem;
-  color: #555;
+  color: var(--text);
   line-height: 1.4;
 }
 
 .icon-helper-inline__pct {
   flex-shrink: 0;
   font-size: 0.75rem;
-  color: #777;
+  color: var(--muted);
 }
 
 .icon-helper-inline__bar {
@@ -178,13 +178,13 @@ const barPercent = computed(() =>
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--line);
 }
 
 .icon-helper-inline__fill {
   height: 100%;
   border-radius: 999px;
-  background: #0078d4;
+  background: var(--accent);
   transition: width 220ms ease;
 }
 

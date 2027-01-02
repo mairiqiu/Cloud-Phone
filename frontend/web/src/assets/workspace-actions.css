@@ -1,12 +1,12 @@
 .device-workspace__action--recording:not(:disabled) {
-  border-color: #e5484d;
+  border-color: var(--danger-text);
   background: color-mix(in srgb, #e5484d 14%, transparent);
-  color: #e5484d;
+  color: var(--danger-text);
 }
 
 .device-workspace__action--recording:not(:disabled) .device-workspace__action-icon {
   background: color-mix(in srgb, #e5484d 24%, transparent);
-  color: #e5484d;
+  color: var(--danger-text);
   animation: device-workspace-record-pulse 1.2s ease-in-out infinite;
 }
 

@@ -91,7 +91,7 @@
 .device-apps__progress-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--accent, #16a34a);
+  background: var(--accent, #356ea7);
   transition: width 220ms ease;
 }
 

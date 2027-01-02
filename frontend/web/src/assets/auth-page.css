@@ -44,8 +44,8 @@
   width: 2.65rem;
   height: 2.65rem;
   border-radius: 0.85rem;
-  background: var(--success-soft);
-  color: var(--success-text);
+  background: var(--brand-container);
+  color: var(--brand-on-container);
 }
 
 .auth-page__brand-icon .app-icon {

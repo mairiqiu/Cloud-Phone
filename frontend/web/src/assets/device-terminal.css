@@ -62,7 +62,7 @@
 }
 
 .device-terminal__status--error {
-  color: #e55353;
+  color: var(--danger-text);
 }
 
 .device-terminal__btn {
@@ -89,7 +89,7 @@
   margin: 0;
   padding: 0.45rem 1rem;
   font-size: 0.82rem;
-  color: #e55353;
+  color: var(--danger-text);
   background: rgb(229 83 83 / 0.08);
   border-bottom: 1px solid var(--line);
 }

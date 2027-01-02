@@ -80,8 +80,8 @@
 }
 
 .device-apps__btn--primary {
-  border-color: var(--accent, #16a34a);
-  background: color-mix(in srgb, var(--accent, #16a34a) 12%, transparent);
+  border-color: var(--accent, #356ea7);
+  background: color-mix(in srgb, var(--accent, #356ea7) 12%, transparent);
 }
 
 .device-apps__btn--danger {

@@ -1,0 +1,56 @@
+name: Web blue-white theme visual check
+on:
+  push:
+    branches: [fix/web-blue-theme]
+    paths: ['frontend/web/**', '.github/workflows/web-theme-check.yml']
+  pull_request:
+    branches: [main]
+    paths: ['frontend/web/**', '.github/workflows/web-theme-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - name: Fetch exact source
+        run: curl -fsSL --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Web build and unit tests
+        working-directory: frontend/web
+        run: |
+          npm ci --no-audit --no-fund
+          node --test tests/*.test.mjs
+          npm run build
+      - name: Install pinned browser test runner
+        run: npm install --prefix "$RUNNER_TEMP/theme-test" --ignore-scripts --no-audit --no-fund playwright-core@1.66.0
+      - name: Install real WebKit engine
+        if: matrix.engine == 'webkit'
+        run: node "$RUNNER_TEMP/theme-test/node_modules/playwright-core/cli.js" install --with-deps webkit
+      - name: Brand colors in all pages, desktop and mobile
+        working-directory: frontend/web
+        env:
+          TEST_ENGINE: ${{ matrix.engine }}
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/theme-test/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/theme-shots" node tests/web-theme.browser.mjs
+      - name: Mirror fullscreen regression
+        working-directory: frontend/web
+        env:
+          TEST_ENGINE: ${{ matrix.engine }}
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/theme-test/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/fullscreen-shots" node tests/mirror-fullscreen.browser.mjs
+      - name: Responsive nav regression
+        if: matrix.engine == 'chromium'
+        working-directory: frontend/web
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/theme-test/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/nav-shots" node tests/mobile-bottom-nav.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-theme-${{ matrix.engine }}
+          path: |
+            ${{ runner.temp }}/theme-shots/*.png
+            ${{ runner.temp }}/fullscreen-shots/*.png
+            ${{ runner.temp }}/nav-shots/*.png

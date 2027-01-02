@@ -88,8 +88,8 @@
 }
 
 .logs-page__badge--debug {
-  background: color-mix(in srgb, #64748b 16%, transparent);
-  color: #64748b;
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
 }
 
 .logs-page__badge--info {
@@ -98,13 +98,13 @@
 }
 
 .logs-page__badge--warn {
-  background: color-mix(in srgb, #d97706 16%, transparent);
-  color: #d97706;
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
 }
 
 .logs-page__badge--error {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .logs-page__badge--category {
