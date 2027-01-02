@@ -11,7 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const { chromium, devices } = await import(process.env.PLAYWRIGHT_MODULE || "playwright-core");
 const root = new URL("../", import.meta.url);
 const icons = [
-  { rel: "icon", href: "/favicon.ico", sizes: "16x16 32x32 48x48", mime: "image/x-icon" },
+  { rel: "icon", href: "/favicon-16x16.png", sizes: "16x16", mime: "image/png", pixels: 16 },
   { rel: "icon", href: "/favicon-32x32.png", sizes: "32x32", mime: "image/png", pixels: 32 },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180", mime: "image/png", pixels: 180 },
 ];
@@ -64,6 +64,7 @@ try {
     const context = await browser.newContext(options);
     try {
       const page = await context.newPage();
+      page.on("requestfailed", req => console.warn("Failed request:", req.url(), req.failure()));
       // Never connect a real backend/device when exercising branding.
       await page.route("**/api/**", route => route.fulfill({
         status: 401, json: { authenticated: false, passwordConfigured: true },
@@ -82,7 +83,7 @@ try {
         assert.deepEqual(await asset.body(), await readFile(new URL("public" + icon.href, root)));
         const size = await page.evaluate(async href => {
           const image = new Image();
-          image.src = href;
+          image.src = new URL(href, location.href).href;
           try {
             await image.decode();
           } catch (error) {
@@ -91,8 +92,7 @@ try {
           return [image.naturalWidth, image.naturalHeight];
         }, icon.href);
         assert.equal(size[0], size[1]);
-        if (icon.pixels) assert.equal(size[0], icon.pixels);
-        else assert([16, 32, 48].includes(size[0]));
+        assert.equal(size[0], icon.pixels);
       }
       console.log(`${name}: all three declared icons served by production server and decoded`);
     } finally {
