@@ -1,11 +1,14 @@
 import { computed, ref } from "vue";
 
-import { applyTheme, getStoredTheme, saveTheme } from "../utils/theme-store.js";
+import { applyTheme, initTheme, saveTheme } from "../utils/theme-store.js";
 
-const theme = ref(initThemeState());
+const theme = ref(initTheme());
 
-function initThemeState() {
-  return applyTheme(getStoredTheme());
+// Public preferences hydrate asynchronously before app.mount(). Keep the
+// shared Vue ref used by Naive UI in sync with the resolved DOM theme, without
+// writing anything back to the server merely because the application starts.
+export function syncThemeFromStorage() {
+  theme.value = initTheme();
 }
 
 export function useTheme() {

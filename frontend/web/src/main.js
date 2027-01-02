@@ -10,12 +10,12 @@ import "./assets/skeleton.css";
 import { i18n, setI18nLocale } from "./i18n/index.js";
 import { initLocale } from "./i18n/locale-store.js";
 import { hydratePublicPreferences } from "./utils/local-persistence-state.js";
-import { initTheme } from "./utils/theme-store.js";
+import { syncThemeFromStorage } from "./composables/useTheme.js";
 
 hydratePublicPreferences()
   .catch(() => {})
   .finally(() => {
-    initTheme();
+    syncThemeFromStorage();
     setI18nLocale(initLocale());
 
     const app = createApp(App);
