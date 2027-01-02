@@ -1,0 +1,67 @@
+name: WDA signer isolated candidate
+on:
+  push:
+    branches:
+      - feature/ios-wda-signer
+    paths:
+      - .github/workflows/wda-signer-candidate.yml
+      - cloudphone-wda-signer-review/login-single-shot.patch
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Derrors/iphone-control
+          ref: 8d4ebdde1af095da97299173fa9e2db7e04c0ede
+          path: upstream
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d7828c2ed39c218db364800868e9ed9d0a58324c # 1.99.1
+        with:
+          toolchain: 1.99.1
+      - name: Validate and apply review patch
+        working-directory: upstream
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = 8d4ebdde1af095da97299173fa9e2db7e04c0ede
+          test "$(git hash-object crates/ictl-sign/src/lib.rs)" = c9c64312821b858c2a639a3d5556bc51d1943280
+          git apply --check ../candidate/cloudphone-wda-signer-review/login-single-shot.patch
+          git apply ../candidate/cloudphone-wda-signer-review/login-single-shot.patch
+          git diff --stat
+      - name: Test actual single-login budget (no Apple requests)
+        working-directory: upstream
+        run: |
+          printf '#[path = "%s/vendor/plume_core/src/auth/account/login_budget.rs"]\nmod login_budget;\n' "$PWD" > "$RUNNER_TEMP/login_budget_test.rs"
+          rustc --edition=2024 --test "$RUNNER_TEMP/login_budget_test.rs" -o "$RUNNER_TEMP/login_budget_test"
+          "$RUNNER_TEMP/login_budget_test"
+      - name: Signer regression (no Apple credentials)
+        working-directory: upstream
+        run: cargo test --release --locked -p ictl-sign
+      - name: Build Linux x64 candidate
+        working-directory: upstream
+        run: cargo build --release --locked -p iphone-control
+      - name: Version-only smoke test
+        working-directory: upstream
+        run: |
+          target/release/iphone-control --version
+          mkdir -p dist
+          cp target/release/iphone-control dist/
+          cp LICENSE THIRD_PARTY.md dist/
+          cp ../candidate/cloudphone-wda-signer-review/login-single-shot.patch dist/
+          (cd dist && sha256sum iphone-control login-single-shot.patch > SHA256SUMS)
+          git rev-parse HEAD > dist/UPSTREAM_COMMIT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cloudphone-wda-login-single-shot-linux-x86_64
+          path: upstream/dist/
+          retention-days: 3
