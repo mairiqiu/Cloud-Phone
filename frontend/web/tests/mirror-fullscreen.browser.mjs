@@ -31,7 +31,7 @@ async function fixture(browser, contextOptions, capability = "native") {
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
-  const calls = { starts: 0, stops: 0, sockets: 0, closed: 0, touch: [] };
+  const calls = { starts: 0, stops: 0, sockets: 0, closed: 0, touch: [], escape: [] };
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(capability => {
     sessionStorage.setItem("cloud-phone-api-session-key", btoa("0".repeat(32)));
@@ -105,6 +105,8 @@ async function fixture(browser, contextOptions, capability = "native") {
         ws.send(nals[0]);
         ws.send(nals[1]);
         setTimeout(() => ws.send(nals[2]), 80);
+      } else if (bytes[0] === 0 && bytes.length === 14 && bytes.readUInt32BE(2) === 111) {
+        calls.escape.push(bytes[1]);
       } else if (bytes[0] === 2 && bytes.length === 32) {
         calls.touch.push({
           action: bytes[1], x: bytes.readUInt32BE(10), y: bytes.readUInt32BE(14),
@@ -226,6 +228,11 @@ try {
       await tapCanvas(f, true);
       await f.page.keyboard.press("Escape");
       await assertExited(f);
+      await tapCanvas(f, true);
+      assert.deepEqual(f.calls.escape, [], "local Escape must not be injected into Android");
+      await f.page.keyboard.press("Escape");
+      for (let i = 0; i < 30 && f.calls.escape.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 50));
+      assert.deepEqual(f.calls.escape, [0, 1], "normal Cast Escape still works");
       await f.button.click();
       await assertPageFullscreen(f);
       await f.button.click();

@@ -68,6 +68,7 @@ const fullscreenMode = ref(null); // null | "native" | "page"
 const isFullscreen = computed(() => fullscreenMode.value !== null);
 const fullscreenPending = ref(false);
 let disposed = false;
+let swallowEscapeUp = false;
 
 function fullscreenTarget() {
   return viewportRef.value?.closest(".device-workspace") ?? viewportRef.value;
@@ -93,10 +94,23 @@ function syncFullscreenState() {
 }
 
 function exitPageOnEscape(event) {
-  if (event.key === "Escape" && fullscreenMode.value === "page") {
-    event.preventDefault();
+  if (event.key !== "Escape") return;
+  if (event.type === "keyup") {
+    if (!swallowEscapeUp) return;
+    swallowEscapeUp = false;
+  } else {
+    if (fullscreenMode.value !== "page" && !swallowEscapeUp) return;
+    swallowEscapeUp = true;
     setFullscreenMode(null);
   }
+  // The cast keyboard forwards Escape from window capture to Android. Our
+  // earlier capture listener owns both halves of this local exit gesture.
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
+function resetEscapeGesture() {
+  swallowEscapeUp = false;
 }
 
 async function toggleFullscreen() {
@@ -188,7 +202,9 @@ watch(
 if (typeof document !== "undefined") {
   document.addEventListener("fullscreenchange", syncFullscreenState);
   document.addEventListener("webkitfullscreenchange", syncFullscreenState);
-  document.addEventListener("keydown", exitPageOnEscape);
+  window.addEventListener("keydown", exitPageOnEscape, true);
+  window.addEventListener("keyup", exitPageOnEscape, true);
+  window.addEventListener("blur", resetEscapeGesture);
 }
 
 onBeforeUnmount(() => {
@@ -196,7 +212,9 @@ onBeforeUnmount(() => {
   if (typeof document !== "undefined") {
     document.removeEventListener("fullscreenchange", syncFullscreenState);
     document.removeEventListener("webkitfullscreenchange", syncFullscreenState);
-    document.removeEventListener("keydown", exitPageOnEscape);
+    window.removeEventListener("keydown", exitPageOnEscape, true);
+    window.removeEventListener("keyup", exitPageOnEscape, true);
+    window.removeEventListener("blur", resetEscapeGesture);
   }
 });
 
