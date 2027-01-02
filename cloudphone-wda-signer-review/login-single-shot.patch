@@ -1,0 +1,257 @@
+--- a/crates/ictl-sign/src/lib.rs
++++ b/crates/ictl-sign/src/lib.rs
+@@ -43,7 +43,7 @@
+ /// Maximum number of fresh in-memory Anisette candidates provisioned and tried after the initial sign-in attempt gets
+ /// `-29004`. Disk `state.plist` is kept untouched until Apple accepts a candidate, and retries are bounded so bursts
+ /// do not trip Apple's IP-level provisioning throttling.
+-const MAX_ENV_MISMATCH_RETRIES: usize = 5;
++const MAX_ENV_MISMATCH_RETRIES: usize = 0;
+ /// Short pause between candidate provisions after `-29004` (skipped before the first retry so stale states recover
+ /// immediately).
+ const ENV_MISMATCH_RETRY_DELAY: Duration = Duration::from_millis(500);
+@@ -365,7 +365,7 @@
+         // address is another state)
+         let (anisette, mut origin) = self
+             .with_state_used(|| {
+-                self.fetch_anisette_with(&SESSION_RETRY_DELAYS, SESSION_ATTEMPT_TIMEOUT, tokio::time::sleep)
++                self.fetch_anisette_with(&[], SESSION_ATTEMPT_TIMEOUT, tokio::time::sleep)
+             })
+             .await?;
+         let initial_account = PlumeAccount::new_with_anisette(anisette)?;
+@@ -594,11 +594,8 @@
+         // 证书必须在申请描述文件之前定下来：本地没有私钥时这里会吊销旧证书、新建一张，
+         // 而描述文件只包含生成那一刻团队里有效的证书，先拿描述文件会装不上（0xe8008015）。
+         // 证书满了要吊销旧的之前 plume 调这个回调（返回 true 继续），记下来告诉调用方
+-        let mut revoked_certificate = false;
+-        let mut on_reset = || {
+-            revoked_certificate = true;
+-            true
+-        };
++        let revoked_certificate = false;
++        let mut on_reset = || false;
+         // a new signing key may be written: under the account lock, as long as the certificate takes
+         let lock = self.dir.lock().await?;
+         let cert = CertificateIdentity::new_with_session(
+--- a/vendor/plume_core/src/auth/account/login.rs
++++ b/vendor/plume_core/src/auth/account/login.rs
+@@ -1,3 +1,6 @@
++#[path = "login_budget.rs"]
++mod login_budget;
++
+ use omnisette::AnisetteConfiguration;
+ use plist::{Dictionary, Value};
+ use sha2::{Digest, Sha256};
+@@ -57,22 +60,23 @@
+         // Cached so the caller can be offered an SMS fallback even when a trusted
+         // device handled the push. Fetched lazily the first time 2FA is needed.
+         let mut trusted_phone_numbers: Vec<TrustedPhoneNumber> = Vec::new();
+-
+-        loop {
+-            match response {
+-                LoginState::NeedsDevice2FA => {
+-                    response = self.send_2fa_to_devices().await?;
+-                    if trusted_phone_numbers.is_empty() {
+-                        if let Ok(extras) = self.get_auth_extras().await {
+-                            trusted_phone_numbers = extras.trusted_phone_numbers;
+-                        }
+-                    }
+-                }
+-                LoginState::Needs2FAVerification => {
+-                    if trusted_phone_numbers.is_empty() {
+-                        if let Ok(extras) = self.get_auth_extras().await {
+-                            trusted_phone_numbers = extras.trusted_phone_numbers;
+-                        }
++        let mut budget = login_budget::LoginBudget::default();
++
++        loop {
++            match response {
++                LoginState::NeedsDevice2FA => {
++                    if !budget.take_device_push() { return Err(Error::Bad2faCode); }
++                    response = self.send_2fa_to_devices().await?;
++                    if trusted_phone_numbers.is_empty() {
++                        let extras = self.get_auth_extras().await?;
++                        trusted_phone_numbers = extras.trusted_phone_numbers;
++                    }
++                }
++                LoginState::Needs2FAVerification => {
++                    if !budget.may_prompt() { return Err(Error::Bad2faCode); }
++                    if trusted_phone_numbers.is_empty() {
++                        let extras = self.get_auth_extras().await?;
++                        trusted_phone_numbers = extras.trusted_phone_numbers;
+                     }
+                     let request = TwoFactorRequest {
+                         method: TwoFactorMethod::Device,
+@@ -82,23 +86,26 @@
+                         Error::AuthSrpWithMessage(0, format!("Failed to get 2FA code: {}", e))
+                     })? {
+                         TwoFactorAction::SubmitCode(code) => {
+-                            response = self.verify_2fa(code).await?
+-                        }
+-                        TwoFactorAction::SendSms(id) => {
+-                            response = self.send_sms_2fa_to_devices(id).await?
+-                        }
+-                    }
+-                }
+-                LoginState::NeedsSMS2FA => {
+-                    if trusted_phone_numbers.is_empty() {
+-                        if let Ok(extras) = self.get_auth_extras().await {
+-                            trusted_phone_numbers = extras.trusted_phone_numbers;
+-                        }
+-                    }
+-                    let id = trusted_phone_numbers.first().map(|p| p.id).unwrap_or(1);
+-                    response = self.send_sms_2fa_to_devices(id).await?;
+-                }
+-                LoginState::NeedsSMS2FAVerification(body) => {
++                            if !budget.take_code() { return Err(Error::Bad2faCode); }
++                            response = self.verify_2fa(code).await?
++                        }
++                        TwoFactorAction::SendSms(id) => {
++                            if !budget.take_sms() { return Err(Error::Bad2faCode); }
++                            response = self.send_sms_2fa_to_devices(id).await?
++                        }
++                    }
++                }
++                LoginState::NeedsSMS2FA => {
++                    if !budget.take_sms() { return Err(Error::Bad2faCode); }
++                    if trusted_phone_numbers.is_empty() {
++                        let extras = self.get_auth_extras().await?;
++                        trusted_phone_numbers = extras.trusted_phone_numbers;
++                    }
++                    let id = trusted_phone_numbers.first().map(|p| p.id).unwrap_or(1);
++                    response = self.send_sms_2fa_to_devices(id).await?;
++                }
++                LoginState::NeedsSMS2FAVerification(body) => {
++                    if !budget.may_prompt() { return Err(Error::Bad2faCode); }
+                     let request = TwoFactorRequest {
+                         method: TwoFactorMethod::Sms,
+                         trusted_phone_numbers: trusted_phone_numbers.clone(),
+@@ -107,14 +114,17 @@
+                         Error::AuthSrpWithMessage(0, format!("Failed to get SMS 2FA code: {}", e))
+                     })? {
+                         TwoFactorAction::SubmitCode(code) => {
+-                            response = self.verify_sms_2fa(code, body).await?
+-                        }
+-                        TwoFactorAction::SendSms(id) => {
+-                            response = self.send_sms_2fa_to_devices(id).await?
+-                        }
+-                    }
+-                }
+-                LoginState::NeedsLogin => {
++                            if !budget.take_code() { return Err(Error::Bad2faCode); }
++                            response = self.verify_sms_2fa(code, body).await?
++                        }
++                        TwoFactorAction::SendSms(id) => {
++                            if !budget.take_sms() { return Err(Error::Bad2faCode); }
++                            response = self.send_sms_2fa_to_devices(id).await?
++                        }
++                    }
++                }
++                LoginState::NeedsLogin => {
++                    if !budget.take_post_verification_login() { return Err(Error::Bad2faCode); }
+                     response = self.login_email_pass(username, password).await?
+                 }
+                 LoginState::LoggedIn => return Ok(()),
+@@ -161,32 +171,9 @@
+         let mut buffer = Vec::new();
+         plist::to_writer_xml(&mut buffer, &init_packet)?;
+ 
+-        // iphone-control (#453): retry transient connection drops and 5xx hiccups on the
+-        // passwordless `o=init` step (Apple's GSA edge periodically drops connections / 503s).
+-        const INIT_RETRY_DELAYS: [std::time::Duration; 2] = [
+-            std::time::Duration::from_millis(500),
+-            std::time::Duration::from_secs(1),
+-        ];
+-        let mut attempt = 0usize;
+-        let res = loop {
+-            let res = self
+-                .client
+-                .post(&self.gsa_endpoint)
+-                .headers(gsa_headers.clone())
+-                .body(buffer.clone())
+-                .send()
+-                .await;
+-            match parse_response(res).await {
+-                Ok(dict) => break dict,
+-                Err(Error::Reqwest(_) | Error::GeneralHttpError { status: 500..=599, .. })
+-                    if attempt < INIT_RETRY_DELAYS.len() =>
+-                {
+-                    tokio::time::sleep(INIT_RETRY_DELAYS[attempt]).await;
+-                    attempt += 1;
+-                }
+-                Err(e) => return Err(e),
+-            }
+-        };
++        // Candidate: no automatic SRP init retries during a user-authorized login.
++        let res = parse_response(self.client.post(&self.gsa_endpoint)
++            .headers(gsa_headers.clone()).body(buffer.clone()).send().await).await?;
+         check_error(&res)?;
+ 
+         let salt = res.get("s").and_then(|v| v.as_data()).ok_or(Error::Parse)?;
+--- a/vendor/plume_core/src/auth/account/two_factor_auth.rs
++++ b/vendor/plume_core/src/auth/account/two_factor_auth.rs
+@@ -67,6 +67,7 @@
+             .send()
+             .await?;
+         let status = req.status().as_u16();
++        let req = req.error_for_status()?;
+         let mut new_state = req.json::<AuthenticationExtras>().await?;
+         if status == 201 {
+             let phone = new_state.trusted_phone_numbers.first().ok_or(Error::Parse)?;
+@@ -91,7 +92,7 @@
+             .send()
+             .await?;
+ 
+-        let res: plist::Dictionary = plist::from_bytes(res.text().await?.as_bytes())?;
++        let res: plist::Dictionary = plist::from_bytes(res.error_for_status()?.text().await?.as_bytes())?;
+ 
+         super::check_error(&res)?;
+ 
+--- /dev/null
++++ b/vendor/plume_core/src/auth/account/login_budget.rs
+@@ -0,0 +1,46 @@
++// A single user-approved Apple login. No account/device I/O here.
++#[derive(Default)]
++pub(super) struct LoginBudget {
++    device_push: bool,
++    sms: bool,
++    code: bool,
++    followup: bool,
++}
++impl LoginBudget {
++    pub(super) fn may_prompt(&self) -> bool { !self.code }
++    pub(super) fn take_device_push(&mut self) -> bool {
++        if self.device_push || self.code { return false; }
++        self.device_push = true; true
++    }
++    pub(super) fn take_sms(&mut self) -> bool {
++        if self.sms || self.code { return false; }
++        self.sms = true; true
++    }
++    pub(super) fn take_code(&mut self) -> bool {
++        if self.code { return false; }
++        self.code = true; true
++    }
++    pub(super) fn take_post_verification_login(&mut self) -> bool {
++        if !self.code || self.followup { return false; }
++        self.followup = true; true
++    }
++}
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test] fn device_push_once() {
++        let mut b = LoginBudget::default(); assert!(b.take_device_push()); assert!(!b.take_device_push());
++    }
++    #[test] fn sms_once() {
++        let mut b = LoginBudget::default(); assert!(b.take_sms()); assert!(!b.take_sms());
++    }
++    #[test] fn explicit_sms_fallback_once_then_submit_once() {
++        let mut b = LoginBudget::default(); assert!(b.take_device_push()); assert!(b.take_sms());
++        assert!(b.may_prompt()); assert!(b.take_code()); assert!(!b.take_code());
++        assert!(!b.may_prompt()); assert!(!b.take_sms()); assert!(!b.take_device_push());
++    }
++    #[test] fn normal_followup_once_after_code() {
++        let mut b = LoginBudget::default(); assert!(!b.take_post_verification_login());
++        assert!(b.take_code()); assert!(b.take_post_verification_login()); assert!(!b.take_post_verification_login());
++    }
++}
