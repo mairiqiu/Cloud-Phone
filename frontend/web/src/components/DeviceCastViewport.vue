@@ -4,7 +4,8 @@ import { computed, nextTick, onBeforeUnmount, ref, toRef, unref, watch } from "v
 import { useDeviceCast } from "../composables/useDeviceCast.js";
 import {
   getFullscreenElement,
-  toggleBrowserFullscreen,
+  requestBrowserFullscreen,
+  exitBrowserFullscreen,
 } from "../utils/browser-fullscreen.js";
 
 const props = defineProps({
@@ -63,32 +64,88 @@ const isStreaming = computed(() => status.value === "streaming");
 const isStarting = computed(() => status.value === "starting");
 const hasError = computed(() => status.value === "error");
 const screenshotFlashActive = ref(false);
-const isFullscreen = ref(false);
+const fullscreenMode = ref(null); // null | "native" | "page"
+const isFullscreen = computed(() => fullscreenMode.value !== null);
+const fullscreenPending = ref(false);
+let disposed = false;
 
-function syncFullscreenState() {
-  const viewportEl = viewportRef.value;
-  const workspaceEl = viewportEl?.closest(".device-workspace") ?? null;
-  const fullscreenEl = getFullscreenElement();
-  const nextFullscreen =
-    fullscreenEl === viewportEl ||
-    (workspaceEl != null &&
-      (fullscreenEl === workspaceEl ||
-        fullscreenEl === document.documentElement ||
-        fullscreenEl === document.body));
-
-  isFullscreen.value = nextFullscreen;
-  emit("fullscreen-change", nextFullscreen);
+function fullscreenTarget() {
+  return viewportRef.value?.closest(".device-workspace") ?? viewportRef.value;
 }
 
-function toggleFullscreen() {
-  const viewportEl = viewportRef.value;
-  const workspaceEl = viewportEl?.closest(".device-workspace") ?? null;
-  const targetEl = workspaceEl ?? viewportEl;
-  if (!targetEl) {
+function setFullscreenMode(mode) {
+  if (disposed || fullscreenMode.value === mode) return;
+  fullscreenMode.value = mode;
+  emit("fullscreen-change", mode !== null, mode);
+}
+
+function syncFullscreenState() {
+  const target = fullscreenTarget();
+  const fullscreenEl = getFullscreenElement();
+  if (target && fullscreenEl && (
+    fullscreenEl === target || fullscreenEl === viewportRef.value ||
+    fullscreenEl === document.documentElement || fullscreenEl === document.body
+  )) {
+    setFullscreenMode("native");
+  } else if (fullscreenMode.value === "native") {
+    setFullscreenMode(null);
+  }
+}
+
+function exitPageOnEscape(event) {
+  if (event.key === "Escape" && fullscreenMode.value === "page") {
+    event.preventDefault();
+    setFullscreenMode(null);
+  }
+}
+
+async function toggleFullscreen() {
+  if (fullscreenPending.value) return;
+  const target = fullscreenTarget();
+  if (!target) return;
+
+  if (fullscreenMode.value === "page") {
+    setFullscreenMode(null);
     return;
   }
-  // Same API as multi-app: hide browser chrome (address bar).
-  void toggleBrowserFullscreen(targetEl);
+
+  fullscreenPending.value = true;
+  try {
+    if (fullscreenMode.value === "native") {
+      try {
+        await exitBrowserFullscreen();
+      } catch {
+        // Legacy prefixed exit may throw; the fullscreen change event remains
+        // authoritative, and the exit button can be retried.
+      }
+      syncFullscreenState();
+      return;
+    }
+
+    // iPhone WebKit typically disallows arbitrary element fullscreen. There
+    // may still be a method exposed which rejects (or does nothing). Never
+    // leave the user stranded, and don't replace/restart the cast canvas.
+    const canRequest = document.fullscreenEnabled !== false ||
+      document.webkitFullscreenEnabled === true;
+    if (canRequest) {
+      try {
+        // Invoke within this user gesture, before any asynchronous delay.
+        await requestBrowserFullscreen(target);
+        syncFullscreenState();
+        if (fullscreenMode.value === "native") return;
+        // Legacy prefixed methods may return void before their change event.
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        syncFullscreenState();
+        if (fullscreenMode.value === "native") return;
+      } catch {
+        syncFullscreenState();
+        if (fullscreenMode.value === "native") return;
+      }
+    }
+    if (!disposed) setFullscreenMode("page");
+  } finally {
+    fullscreenPending.value = false;
+  }
 }
 
 function playScreenshotFlash() {
@@ -130,11 +187,16 @@ watch(
 
 if (typeof document !== "undefined") {
   document.addEventListener("fullscreenchange", syncFullscreenState);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenState);
+  document.addEventListener("keydown", exitPageOnEscape);
 }
 
 onBeforeUnmount(() => {
+  disposed = true;
   if (typeof document !== "undefined") {
     document.removeEventListener("fullscreenchange", syncFullscreenState);
+    document.removeEventListener("webkitfullscreenchange", syncFullscreenState);
+    document.removeEventListener("keydown", exitPageOnEscape);
   }
 });
 
@@ -171,6 +233,8 @@ defineExpose({
       type="button"
       class="device-cast-viewport__fullscreen-btn"
       :title="isFullscreen ? '退出全屏 (Esc)' : '全屏'"
+      :aria-pressed="isFullscreen"
+      :disabled="fullscreenPending"
       @click="toggleFullscreen"
     >
       {{ isFullscreen ? "退出全屏" : "全屏" }}

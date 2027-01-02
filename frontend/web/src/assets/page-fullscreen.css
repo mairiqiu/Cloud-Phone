@@ -1,0 +1,91 @@
+/* In-page fallback for browsers which cannot fullscreen non-video elements.
+ * The browser address/toolbar remains under browser control. Keep the original
+ * workspace/canvas mounted so the current cast and pointer mapping survive. */
+html.cloud-phone-page-fullscreen,
+html.cloud-phone-page-fullscreen body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.device-workspace--page-fullscreen {
+  position: fixed;
+  z-index: 1000;
+  top: var(--page-fullscreen-top, 0px);
+  left: var(--page-fullscreen-left, 0px);
+  width: var(--page-fullscreen-width, 100vw);
+  height: var(--page-fullscreen-height, 100vh);
+  box-sizing: border-box;
+  max-width: none;
+  max-height: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--bg-preview);
+  gap: 0;
+  isolation: isolate;
+}
+
+.device-workspace--page-fullscreen .device-workspace__header {
+  position: static;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.device-workspace--page-fullscreen .device-workspace__intro,
+.device-workspace--page-fullscreen .device-workspace__mobile-cast-actions,
+.device-workspace--page-fullscreen .device-workspace__pane--left,
+.device-workspace--page-fullscreen .device-workspace__multi-app-mode {
+  display: none !important;
+}
+
+.device-workspace--page-fullscreen .device-workspace__split {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  gap: 0;
+}
+
+.device-workspace--page-fullscreen .device-workspace__pane--right,
+.device-workspace--page-fullscreen .device-cast-viewport {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Position the floating controls inside the measured visual viewport instead
+ * of the potentially larger layout viewport (e.g. iOS browser chrome). */
+.device-workspace--page-fullscreen .device-workspace-toolbar-layer--floating {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.device-workspace--page-fullscreen .device-workspace-toolbar-layer--floating .device-workspace-toolbar-layer__toolbar {
+  position: absolute;
+}
+
+.device-workspace--page-fullscreen .device-workspace-toolbar-layer__toolbar--vertical {
+  right: 0.5rem;
+  max-height: calc(100% - 7rem);
+}
+
+.device-workspace--page-fullscreen .device-workspace-toolbar-layer__toolbar--horizontal {
+  bottom: 0.5rem;
+  max-width: calc(100% - 1rem);
+}
+
+.device-workspace--page-fullscreen .device-workspace__toolbar .device-workspace__action {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.2rem;
+}
+
+.device-workspace--page-fullscreen .device-workspace__action-label {
+  display: none;
+}
+
+.device-workspace--page-fullscreen .device-cast-viewport__fullscreen-btn {
+  min-height: 44px;
+}

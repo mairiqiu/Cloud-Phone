@@ -14,6 +14,7 @@ import DeviceWorkspaceLeftPanel from "./DeviceWorkspaceLeftPanel.vue";
 import MultiAppDesktop from "./multi-app/MultiAppDesktop.vue";
 import MirrorSearchableSelect from "./mirror/MirrorSearchableSelect.vue";
 import { useDeviceWorkspaceToolbar } from "../composables/useDeviceWorkspaceToolbar.js";
+import { getFullscreenElement } from "../utils/browser-fullscreen.js";
 import { getDeviceStateLabel } from "../utils/device-format.js";
 import {
   buildCastPayloadFromCameraSettings,
@@ -69,8 +70,16 @@ const castModeOptions = computed(() =>
   DEVICE_CAST_MODES.map((mode) => ({ label: mode.label, value: mode.id })),
 );
 const isViewportFullscreen = ref(false);
+const isPageFullscreen = ref(false);
+const pageFullscreenStyle = ref({});
+let restorePageScroll = null;
+let restoreMobileCastOptions = null;
+// A phone rotated to landscape may exceed the normal mobile breakpoint.
+const compactFullscreen = computed(() => isMobileLayout.value ||
+  (isPageFullscreen.value && (navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches)));
 const fullscreenLayoutMode = ref("portrait");
 const fullscreenAutoRotationDeg = ref(0);
+let fullscreenRotationApplied = false;
 const screenLongHorizontal = ref(window.innerWidth >= window.innerHeight);
 const fullscreenMobileToolbarActionIds = new Set([
   "recents",
@@ -199,7 +208,7 @@ function toolbarActionTitle(action) {
 
 const stateLabel = computed(() => getDeviceStateLabel(props.device.state));
 const toolbarActions = computed(() => {
-  if (!(isMobileLayout.value && isViewportFullscreen.value)) {
+  if (!(compactFullscreen.value && isViewportFullscreen.value)) {
     return actions;
   }
 
@@ -455,6 +464,11 @@ function updateMobileLayoutState() {
   screenLongHorizontal.value = window.innerWidth >= window.innerHeight;
   isMobileLayout.value = window.innerWidth <= 560;
 
+  if (isViewportFullscreen.value) {
+    mobileCastOptionsOpen.value = false;
+    return;
+  }
+
   if (isMobileLayout.value && !mobileCastOptionsInitialized.value) {
     mobileCastOptionsOpen.value = true;
     mobileCastOptionsInitialized.value = true;
@@ -466,7 +480,7 @@ function updateMobileLayoutState() {
 }
 
 function updateFullscreenLayoutMode() {
-  const fullscreenEl = document.fullscreenElement;
+  const fullscreenEl = getFullscreenElement();
   const fullscreenWidth = fullscreenEl?.clientWidth ?? 0;
   const fullscreenHeight = fullscreenEl?.clientHeight ?? 0;
   const currentWidth =
@@ -475,10 +489,12 @@ function updateFullscreenLayoutMode() {
     fullscreenHeight > 0 ? fullscreenHeight : (window.visualViewport?.height ?? window.innerHeight);
   const currentLongHorizontal = currentWidth >= currentHeight;
   fullscreenLayoutMode.value = currentLongHorizontal ? "landscape" : "portrait";
+  if (isPageFullscreen.value) screenLongHorizontal.value = currentLongHorizontal;
 
   // Mobile fullscreen: rotate preview (0/90) to minimize black bars (maximize scale).
-  if (!(isMobileLayout.value && isViewportFullscreen.value)) {
+  if (!(compactFullscreen.value && isViewportFullscreen.value)) {
     fullscreenAutoRotationDeg.value = 0;
+    fullscreenRotationApplied = false;
     return;
   }
 
@@ -492,8 +508,13 @@ function updateFullscreenLayoutMode() {
 
   const scale0 = Math.min(currentWidth / targetW, currentHeight / targetH);
   const scale90 = Math.min(currentWidth / targetH, currentHeight / targetW);
-  fullscreenAutoRotationDeg.value = scale90 > scale0 ? 90 : 0;
-  castViewportRef.value?.applyPreviewRotation?.(fullscreenAutoRotationDeg.value);
+  const rotation = scale90 > scale0 ? 90 : 0;
+  // applyPreviewRotation itself emits a resize; don't create a resize loop.
+  if (!fullscreenRotationApplied || fullscreenAutoRotationDeg.value !== rotation) {
+    fullscreenAutoRotationDeg.value = rotation;
+    fullscreenRotationApplied = true;
+    castViewportRef.value?.applyPreviewRotation?.(rotation);
+  }
 }
 
 async function toggleMobileCastOptions() {
@@ -501,6 +522,45 @@ async function toggleMobileCastOptions() {
   if (!mobileCastOptionsOpen.value) {
     await nextTick();
     window.dispatchEvent(new Event("resize"));
+  }
+}
+
+function syncPageFullscreenViewport() {
+  if (!isPageFullscreen.value) return;
+  const viewport = window.visualViewport;
+  pageFullscreenStyle.value = {
+    "--page-fullscreen-top": `${viewport?.offsetTop ?? 0}px`,
+    "--page-fullscreen-left": `${viewport?.offsetLeft ?? 0}px`,
+    "--page-fullscreen-width": `${viewport?.width ?? window.innerWidth}px`,
+    "--page-fullscreen-height": `${viewport?.height ?? window.innerHeight}px`,
+  };
+  updateFullscreenLayoutMode();
+}
+
+function setPageFullscreen(active) {
+  if (isPageFullscreen.value === active) return;
+  isPageFullscreen.value = active;
+  if (active) {
+    const root = document.documentElement;
+    const scroll = { x: window.scrollX, y: window.scrollY };
+    root.classList.add("cloud-phone-page-fullscreen");
+    restorePageScroll = () => {
+      root.classList.remove("cloud-phone-page-fullscreen");
+      if (window.scrollX !== scroll.x || window.scrollY !== scroll.y) {
+        window.scrollTo(scroll.x, scroll.y);
+      }
+    };
+    window.visualViewport?.addEventListener("resize", syncPageFullscreenViewport);
+    window.visualViewport?.addEventListener("scroll", syncPageFullscreenViewport);
+    window.addEventListener("resize", syncPageFullscreenViewport);
+    syncPageFullscreenViewport();
+  } else {
+    window.visualViewport?.removeEventListener("resize", syncPageFullscreenViewport);
+    window.visualViewport?.removeEventListener("scroll", syncPageFullscreenViewport);
+    window.removeEventListener("resize", syncPageFullscreenViewport);
+    restorePageScroll?.();
+    restorePageScroll = null;
+    pageFullscreenStyle.value = {};
   }
 }
 
@@ -513,6 +573,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  setPageFullscreen(false);
   window.removeEventListener("resize", updateMobileLayoutState);
   window.removeEventListener("resize", updateFullscreenLayoutMode);
   window.removeEventListener("orientationchange", updateFullscreenLayoutMode);
@@ -539,18 +600,26 @@ function handleOpenAppDataInFiles(devicePath) {
   filesExplorerOpen.value = true;
 }
 
-async function handleViewportFullscreenChange(isFullscreen) {
+async function handleViewportFullscreenChange(isFullscreen, mode = null) {
+  const wasFullscreen = isViewportFullscreen.value;
+  if (isFullscreen && !wasFullscreen) restoreMobileCastOptions = mobileCastOptionsOpen.value;
   isViewportFullscreen.value = isFullscreen;
+  setPageFullscreen(isFullscreen && mode === "page");
   logInfo("ui", isFullscreen ? "viewport.fullscreen.enter" : "viewport.fullscreen.exit", isFullscreen ? "进入全屏" : "退出全屏", {
     deviceSerial: props.device.serial,
     deviceName: props.device.displayName ?? props.device.serial,
   });
   updateFullscreenLayoutMode();
-  if (isFullscreen && isMobileLayout.value) {
+  if (isFullscreen) {
     mobileCastOptionsOpen.value = false;
   }
   if (!isFullscreen) {
+    if (restoreMobileCastOptions !== null) {
+      mobileCastOptionsOpen.value = restoreMobileCastOptions;
+      restoreMobileCastOptions = null;
+    }
     fullscreenAutoRotationDeg.value = 0;
+    fullscreenRotationApplied = false;
     const restoreRotation = castOptions.value?.mirror?.video?.rotationDeg ?? 0;
     castViewportRef.value?.applyPreviewRotation?.(restoreRotation);
   }
@@ -563,9 +632,11 @@ async function handleViewportFullscreenChange(isFullscreen) {
   <section
     class="device-workspace"
     :class="{
+      'device-workspace--page-fullscreen': isPageFullscreen,
       'device-workspace--fullscreen-landscape': isViewportFullscreen && fullscreenLayoutMode === 'landscape',
       'device-workspace--fullscreen-portrait': isViewportFullscreen && fullscreenLayoutMode === 'portrait',
     }"
+    :style="pageFullscreenStyle"
   >
     <header class="device-workspace__header">
       <div class="device-workspace__intro">
@@ -672,7 +743,7 @@ async function handleViewportFullscreenChange(isFullscreen) {
         @fullscreen-change="handleViewportFullscreenChange"
       />
       <DeviceCastViewport
-        v-show="!isMultiAppMode && (!isMobileLayout || !mobileCastOptionsOpen)"
+        v-show="!isMultiAppMode && (isViewportFullscreen || !isMobileLayout || !mobileCastOptionsOpen)"
         ref="castViewportRef"
         v-model:cast-options="castOptions"
         class="device-workspace__pane device-workspace__pane--right"
