@@ -39,6 +39,35 @@ jobs:
           test "$(git hash-object crates/ictl-sign/src/lib.rs)" = c9c64312821b858c2a639a3d5556bc51d1943280
           git apply --check ../candidate/cloudphone-wda-signer-review/login-single-shot.patch
           git apply ../candidate/cloudphone-wda-signer-review/login-single-shot.patch
+          cat > "$RUNNER_TEMP/wda-single-shot-regression.patch" <<'PATCH'
+          --- a/crates/ictl-sign/src/lib.rs
+          +++ b/crates/ictl-sign/src/lib.rs
+          @@ -2108,6 +2108,13 @@
+                       .with_client(no_proxy_client)
+                       .with_gsa_endpoint(format!("http://{addr}/grandslam/GsService2"));
+           
+          +        let transient_err = acct.login_email_pass("probe@example.invalid", "pw").await.unwrap_err();
+          +        assert!(matches!(transient_err,
+          +            plume_core::Error::GeneralHttpError { status: 503, .. }),
+          +            "single-shot login must stop at first 503; got {transient_err:?}");
+          +        assert_eq!(captured.lock().await.len(), 1, "no automatic retry of init");
+          +        // A separate explicit mock-only call verifies modern headers and SRP rejection handling.
+          +        // Never do this automatically with a real user account.
+                   let login_err = acct.login_email_pass("probe@example.invalid", "pw").await.unwrap_err();
+                   assert!(
+                       matches!(login_err, plume_core::Error::AuthSrpWithMessage(-29004, _)),
+          @@ -2128,7 +2135,7 @@
+           
+                   server.await.unwrap();
+                   let reqs = captured.lock().await;
+          -        assert_eq!(reqs.len(), 3, "expected 503-retried init (2 attempts) + apptokens wire requests");
+          +        assert_eq!(reqs.len(), 3, "expected two separate mock-only init calls + apptokens wire request");
+                   for (idx, (head, body)) in reqs.iter().enumerate() {
+                       let lower = head.to_ascii_lowercase();
+                       assert!(!lower.contains("darwin/18.7.0"), "request #{idx} must never send legacy Darwin/18.7.0 UA: {head}");
+          PATCH
+          git apply --check "$RUNNER_TEMP/wda-single-shot-regression.patch"
+          git apply "$RUNNER_TEMP/wda-single-shot-regression.patch"
           git diff --stat
       - name: Test actual single-login budget (no Apple requests)
         working-directory: upstream
@@ -60,7 +89,8 @@ jobs:
           cp target/release/iphone-control dist/
           cp LICENSE THIRD_PARTY.md dist/
           cp ../candidate/cloudphone-wda-signer-review/login-single-shot.patch dist/
-          (cd dist && sha256sum iphone-control login-single-shot.patch > SHA256SUMS)
+          cp "$RUNNER_TEMP/wda-single-shot-regression.patch" dist/
+          (cd dist && sha256sum iphone-control login-single-shot.patch wda-single-shot-regression.patch > SHA256SUMS)
           git rev-parse HEAD > dist/UPSTREAM_COMMIT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
