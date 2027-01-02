@@ -1,7 +1,7 @@
 name: Web responsive navigation
 on:
   push:
-    branches: [fix/mobile-bottom-nav, integration/mobile-v1.30.3]
+    branches: [fix/mobile-bottom-nav, integration/mobile-v1.30.3, fix/web-favicon]
     paths: ['frontend/web/**', '.github/workflows/web-nav-check.yml']
   pull_request:
     branches: [main]
@@ -27,6 +27,7 @@ jobs:
           npm run build
           npm install --prefix "$RUNNER_TEMP/navtest" --ignore-scripts --no-audit --no-fund playwright-core@1.66.0
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/navtest/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" SHOT_DIR="$RUNNER_TEMP/nav-shots" node tests/mobile-bottom-nav.browser.mjs
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/navtest/node_modules/playwright-core/index.mjs" CHROME_BIN="$(command -v google-chrome)" node tests/web-favicon.browser.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: responsive-navigation
