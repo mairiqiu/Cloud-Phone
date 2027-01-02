@@ -114,9 +114,19 @@ try{
     await page.locator(".device-card").first().waitFor();
     await page.locator(".device-card").first().click();
     await page.locator(".device-workspace").waitFor();
-    await page.locator('[aria-label="弱网低延迟模式"]').waitFor();
+    try {
+      await switchControl().waitFor();
+    } catch (error) {
+      console.error("Fixture workspace:", (await page.locator(".device-workspace").innerText()).slice(0,2200));
+      console.error("Switch nodes:", await page.locator('[role="switch"]').evaluateAll(nodes=>nodes.map(n=>n.outerHTML.slice(0,500))));
+      if(process.env.SHOT_DIR){
+        await mkdir(process.env.SHOT_DIR,{recursive:true});
+        await page.screenshot({path:process.env.SHOT_DIR+"/weak-network-entry-failed.png"});
+      }
+      throw error;
+    }
   }
-  const switchControl=()=>page.locator('[aria-label="弱网低延迟模式"]');
+  const switchControl=()=>page.locator(".mirror-setting-row").filter({hasText:"弱网低延迟模式"}).getByRole("switch");
   async function waitColor(index){
     await page.waitForFunction(index=>{
       const c=document.querySelector("canvas.device-cast-viewport__canvas");
@@ -163,7 +173,6 @@ try{
   // frames are not allowed to advance the old decoder. Audio and control retain
   // their own paths. Then supply a fresh independently decodable blue IDR.
   activeWs.send(JSON.stringify({type:"weak_network_video_reset",requestKeyframe:true}));
-  await page.waitForFunction(()=>true);
   for(let i=0;i<40 && calls.resets===before;i++)await delay(50);
   assert.equal(calls.resets,before+1);
   activeWs.send(blue.deltas[0]);
