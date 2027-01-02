@@ -72,7 +72,7 @@ jobs:
             test "$(docker image inspect --format '{{.Config.User}}' "$image")" = '10001'
           done
           docker run --rm --network none "$BACKEND_IMAGE" \
-            node --test backend/node/test/adb-auto-reconnect.test.js backend/node/test/mcp.test.js
+            node --test backend/node/test/adb-auto-reconnect.test.js backend/node/test/mcp.test.js backend/node/test/app-version.test.js
           docker run --rm --network none "$FRONTEND_IMAGE" \
             npm --prefix frontend/web run build
 
