@@ -34,6 +34,86 @@ public class MirrorSurfaceTest {
     @Test public void startsBackendAndRendersMirror() throws Exception { exercise(false); }
     @Test public void handedOffBackendRendersMirror() throws Exception { exercise(true); }
 
+    @Test public void blueBrandAcrossConsoleAndMirrorWorkspace() throws Exception {
+        assumeTrue("Dedicated emulator fixture required",
+                "yes".equals(InstrumentationRegistry.getArguments().getString("mirrorFixture")));
+        android.app.Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        Context app = inst.getTargetContext();
+        String host = "10.0.2.2";
+        int port = 19444;
+        String previous = com.yiyi.cloud_phone.settings.AppThemeStore.load(app);
+        try (InputStream in = inst.getContext().getAssets().open("mirror-test-cert.pem")) {
+            X509Certificate cert = (X509Certificate)CertificateFactory.getInstance("X.509").generateCertificate(in);
+            ServerTls.verifyAndTrust(host, port, cert, ServerTls.fingerprint(cert));
+        }
+        try {
+            RoutePrefs.save(app, RoutePolicy.Mode.SINGLE, "", "");
+            RoutePrefs.activate(app, java.net.URI.create("https://" + host + ":" + port));
+            byte[] testKey = new byte[32]; new java.security.SecureRandom().nextBytes(testKey);
+            SessionKeyStore.save(app,host,port,Base64.getEncoder().encodeToString(testKey));
+            for (String theme : new String[]{"light", "dark"}) {
+                inst.runOnMainSync(() -> com.yiyi.cloud_phone.settings.AppThemeStore.save(app, theme));
+                try (ActivityScenario<ConsoleActivity> screen = ActivityScenario.launch(ConsoleActivity.class)) {
+                    // Test-only session and local TLS fixture. No real accounts/devices are used.
+                    int[] tabs = {R.id.nav_devices, R.id.nav_group, R.id.nav_logs, R.id.nav_settings};
+                    int[] controls = {R.id.recyclerDevices, R.id.buttonAddGroupDevice, R.id.editLogSearch, R.id.toggleTheme};
+                    String[] names = {"devices", "group", "logs", "settings"};
+                    for (int index=0; index<tabs.length; index++) {
+                        final int tab=tabs[index], control=controls[index];
+                        screen.onActivity(a -> {
+                            BrandThemeAssertions.check(a,theme);
+                            com.google.android.material.navigation.NavigationBarView nav=a.findViewById(R.id.bottomNav);
+                            nav.setSelectedItemId(tab);
+                            assertEquals(BrandThemeAssertions.primary(theme), nav.getItemTextColor().getColorForState(
+                                    new int[]{android.R.attr.state_checked}, 0));
+                        });
+                        AtomicBoolean visible=new AtomicBoolean();
+                        long until=SystemClock.elapsedRealtime()+12000;
+                        while (!visible.get() && SystemClock.elapsedRealtime()<until) {
+                            screen.onActivity(a -> {
+                                View page=a.findViewById(control);
+                                if (page==null) return;
+                                if (tab==R.id.nav_devices) {
+                                    TextView badge=a.findViewById(R.id.textStatusBadge);
+                                    if (badge==null || !badge.isShown()) return;
+                                    assertEquals(a.getColor(R.color.status_online_text),badge.getCurrentTextColor());
+                                }
+                                visible.set(true);
+                            });
+                            SystemClock.sleep(100);
+                        }
+                        assertTrue(names[index]+" page visible",visible.get());
+                        BrandThemeAssertions.capture(names[index],theme);
+                    }
+                }
+                Intent workspace = new Intent(app, DeviceWorkspaceActivity.class)
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_SERIAL,"mirror-fixture")
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_DISPLAY_NAME,"Test pattern")
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_CONNECTED,true)
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_SDK,30)
+                        .putExtra(DeviceWorkspaceActivity.EXTRA_PLATFORM,"android")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try (ActivityScenario<DeviceWorkspaceActivity> screen=ActivityScenario.launch(workspace)) {
+                    screen.onActivity(a -> {
+                        BrandThemeAssertions.check(a,theme);
+                        assertTrue(a.findViewById(R.id.buttonStartCast).isShown());
+                        TextView placeholder=a.findViewById(R.id.castViewportPlaceholder);
+                        assertEquals(a.getColor(R.color.cast_chrome_text_muted),placeholder.getCurrentTextColor());
+                    });
+                    BrandThemeAssertions.capture("cast",theme);
+                    screen.onActivity(a -> assertTrue(a.findViewById(R.id.buttonStartCast).performClick()));
+                    assertLimeFrame(screen, app);
+                    BrandThemeAssertions.capture("cast-live",theme);
+                    screen.onActivity(a -> a.onBackPressed());
+                }
+            }
+        } finally {
+            SessionKeyStore.clear(app,host,port);
+            ServerTls.forget(host,port);
+            inst.runOnMainSync(() -> com.yiyi.cloud_phone.settings.AppThemeStore.save(app, previous));
+        }
+    }
+
     private void exercise(boolean handoff) throws Exception {
         assumeTrue("Dedicated emulator fixture required",
                 "yes".equals(InstrumentationRegistry.getArguments().getString("mirrorFixture")));

@@ -185,7 +185,7 @@ public final class TerminalExtraKeysBar extends LinearLayout {
         }
         button.setSelected(on);
         button.setTextColor(on
-                ? ContextCompat.getColor(getContext(), R.color.auth_primary)
+                ? ContextCompat.getColor(getContext(), R.color.cast_chrome_accent)
                 : 0xFFE0E0E0);
     }
 

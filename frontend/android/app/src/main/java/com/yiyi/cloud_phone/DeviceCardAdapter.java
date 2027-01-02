@@ -150,7 +150,7 @@ final class DeviceCardAdapter extends RecyclerView.Adapter<DeviceCardAdapter.Hol
             textStatusBadge.setText(stateLabel);
             if (device.connected) {
                 textStatusBadge.setBackgroundResource(R.drawable.bg_status_online);
-                textStatusBadge.setTextColor(context.getColor(R.color.auth_primary));
+                textStatusBadge.setTextColor(context.getColor(R.color.status_online_text));
             } else {
                 textStatusBadge.setBackgroundResource(R.drawable.bg_status_offline);
                 textStatusBadge.setTextColor(context.getColor(R.color.auth_text_secondary));

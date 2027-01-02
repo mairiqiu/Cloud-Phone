@@ -1,7 +1,7 @@
 name: Android dual-endpoint entry checks
 on:
   push:
-    branches: [feature/android-dual-endpoint, fix/android-profile-dialog-theme, fix/android-mirror-surface, integration/mobile-v1.30.3]
+    branches: [feature/android-dual-endpoint, fix/android-profile-dialog-theme, fix/android-mirror-surface, integration/mobile-v1.30.3, fix/android-blue-brand-theme]
     paths: ['frontend/android/**', 'scripts/test-android-routing.sh', 'scripts/test-android-mirror.sh', 'scripts/fixtures/mirror-stream.cjs', '.github/workflows/android-route-tests.yml']
   workflow_dispatch:
 permissions:
@@ -67,10 +67,24 @@ jobs:
             adb pull "/data/local/tmp/cloud-phone-route-$theme.png" "$RUNNER_TEMP/route-theme/"
           done
           bash scripts/test-android-mirror.sh
+          mkdir -p "$RUNNER_TEMP/brand-theme"
+          # Every expected screenshot is required, not silently skipped.
+          for theme in light dark; do
+            for page in login devices group logs settings cast cast-live; do
+              adb pull "/data/local/tmp/cloud-phone-brand-$page-$theme.png" "$RUNNER_TEMP/brand-theme/"
+            done
+          done
       - name: Save dialog screenshots from the disposable emulator
         uses: actions/upload-artifact@v4
         with:
           name: route-dialog-light-dark
           path: ${{ runner.temp }}/route-theme
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save native app brand-theme screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-brand-light-dark
+          path: ${{ runner.temp }}/brand-theme
           if-no-files-found: error
           retention-days: 7

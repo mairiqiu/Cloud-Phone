@@ -76,6 +76,49 @@ public class DualEndpointEntryTest {
         }
     }
 
+    @Test public void blueBrandLoginIsReadableInBothAppThemes() throws Exception {
+        assumeTrue("Disposable route CI fixture required",
+                "yes".equals(InstrumentationRegistry.getArguments().getString("routingFixture"))
+                && (Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk_gphone")));
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        Context c = inst.getTargetContext();
+        String previous = AppThemeStore.load(c);
+        String host = "10.0.2.2";
+        int port = 19443;
+        try (InputStream in = inst.getContext().getAssets().open("routing-test-cert.pem")) {
+            X509Certificate cert = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(in);
+            ServerTls.verifyAndTrust(host, port, cert, ServerTls.fingerprint(cert));
+        }
+        try {
+            for (String theme : new String[]{AppPrefs.THEME_LIGHT, AppPrefs.THEME_DARK}) {
+                inst.runOnMainSync(() -> AppThemeStore.save(c, theme));
+                RoutePrefs.save(c, RoutePolicy.Mode.SINGLE, "", "");
+                RoutePrefs.activate(c, java.net.URI.create("https://" + host + ":" + port));
+                SessionKeyStore.clear(c, host, port);
+                Intent intent = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(intent)) {
+                    AtomicBoolean visible = new AtomicBoolean();
+                    long until = android.os.SystemClock.elapsedRealtime() + 20000;
+                    while (!visible.get() && android.os.SystemClock.elapsedRealtime() < until) {
+                        screen.onActivity(a -> visible.set(a.findViewById(R.id.loginPanel).isShown()));
+                        Thread.sleep(100);
+                    }
+                    assertTrue("Actual login panel visible", visible.get());
+                    screen.onActivity(a -> {
+                        com.google.android.material.button.MaterialButton login = a.findViewById(R.id.buttonLogin);
+                        assertTrue(login.isShown() && login.isEnabled());
+                        assertEquals(BrandThemeAssertions.primary(theme), login.getBackgroundTintList().getDefaultColor());
+                        assertEquals(a.getColor(R.color.auth_primary_text), login.getCurrentTextColor());
+                        BrandThemeAssertions.check(a, theme);
+                    });
+                    BrandThemeAssertions.capture("login", theme);
+                }
+            }
+        } finally {
+            inst.runOnMainSync(() -> AppThemeStore.save(c, previous));
+        }
+    }
+
     private static View routeForm() {
         for (View window : WindowInspector.getGlobalWindowViews()) {
             View form = window.findViewById(R.id.routeForm);

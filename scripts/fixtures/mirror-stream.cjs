@@ -9,6 +9,16 @@ const json = (res, status, obj) => {
 };
 const prefix='/api/devices/mirror-fixture/cast/';
 const server=https.createServer({key:fs.readFileSync(process.argv[2]),cert:fs.readFileSync(process.argv[3])},(req,res)=>{
+  if (req.url === '/api/devices') {
+    return json(res,200,{success:true,devices:[{
+      serial:'mirror-fixture',state:'device',connected:true,product:'Test device',
+      model:'Test handset',device:'fixture',manufacturer:'Cloud-Phone test',
+      androidVersion:'11',sdkVersion:'30',displayName:'Test pattern',wireless:false,platform:'android'
+    }]});
+  }
+  if (req.url === '/api/auth/session') {
+    return json(res,200,{authenticated:true,passwordConfigured:true});
+  }
   if(req.url === '/api/ping' || ['start','status','stop'].some(x=>req.url===prefix+x)) {
     req.resume(); return json(res,200,{success:true,startupLogs:[]});
   }

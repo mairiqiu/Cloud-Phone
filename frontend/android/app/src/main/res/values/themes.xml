@@ -3,9 +3,15 @@
         <item name="colorPrimary">@color/auth_primary</item>
         <item name="colorOnPrimary">@color/auth_primary_text</item>
         <item name="colorPrimaryContainer">@color/auth_accent_soft</item>
-        <item name="colorOnPrimaryContainer">@color/auth_primary_dark</item>
+        <item name="colorOnPrimaryContainer">@color/brand_container_text</item>
         <item name="colorSecondary">@color/auth_primary</item>
         <item name="colorOnSecondary">@color/auth_primary_text</item>
+        <item name="colorSecondaryContainer">@color/auth_accent_soft</item>
+        <item name="colorOnSecondaryContainer">@color/brand_container_text</item>
+        <item name="colorTertiary">@color/auth_primary</item>
+        <item name="colorOnTertiary">@color/auth_primary_text</item>
+        <item name="colorTertiaryContainer">@color/auth_accent_soft</item>
+        <item name="colorOnTertiaryContainer">@color/brand_container_text</item>
         <item name="colorSurface">@color/auth_surface</item>
         <item name="colorOnSurface">@color/auth_text_primary</item>
         <item name="colorOnSurfaceVariant">@color/auth_text_secondary</item>
