@@ -161,8 +161,8 @@ try {
       // Pre-existing best-effort event log writes during an unauthenticated
       // login view have no session encryption key (same as the existing
       // viewer navigation fixture). Theme switching/rendering is independent.
-      const known = "缺少会话加密密钥，请重新登录。";
-      assert.deepEqual(login.errors.filter(message => message !== known), []);
+      const known = /^(?:SessionExpiredError: )?缺少会话加密密钥，请重新登录。$/;
+      assert.deepEqual(login.errors.filter(message => !known.test(message)), []);
       if (login.errors.length) console.warn("Known unauthenticated event-log rejections:", login.errors.length);
       await login.context.close();
 
