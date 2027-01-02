@@ -16,10 +16,12 @@ jobs:
       CARGO_INCREMENTAL: '0'
       CARGO_BUILD_JOBS: '2'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          path: candidate
-          persist-credentials: false
+      - name: Fetch only the candidate patch at this exact commit
+        run: |
+          set -eu
+          mkdir -p candidate/cloudphone-wda-signer-review
+          curl -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/mairiqiu/Cloud-Phone/${GITHUB_SHA}/cloudphone-wda-signer-review/login-single-shot.patch" -o candidate/cloudphone-wda-signer-review/login-single-shot.patch
+          test "$(git hash-object candidate/cloudphone-wda-signer-review/login-single-shot.patch)" = 3a08d0e18a440fb9249d6389fc819990d464dedc
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: Derrors/iphone-control
