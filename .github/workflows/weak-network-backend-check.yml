@@ -1,0 +1,33 @@
+name: Weak-network backend compatibility
+on:
+  push:
+    branches: [feature/weak-network-backend]
+    paths: ['backend/node/**', '.github/workflows/weak-network-backend-check.yml']
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact feature candidate
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Ensure real H.264 encoder and decoder
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep 'libx264'
+      - name: Install locked backend dependencies
+        working-directory: backend/node
+        run: npm ci --ignore-scripts
+      - name: Run real WebSocket and encoded WAN fixtures
+        run: node --test backend/node/test/weak-network-proxy.test.js backend/node/test/weak-network-video.test.js
+      - name: Run backend regression suite
+        run: node --test backend/node/test/*.test.js

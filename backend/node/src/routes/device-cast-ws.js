@@ -8,6 +8,7 @@ import {
 } from "../services/scrcpy-cast/index.js";
 import { appendCastStartupLog } from "../services/scrcpy-cast/startup-log.js";
 import { proxyWebSocket } from "../services/scrcpy-cast/ws-scrcpy-ws-proxy.js";
+import { shouldUseWeakNetworkVideo } from "../services/scrcpy-cast/weak-network-video.js";
 import { resolveDevicePlatform } from "../services/device-platform-registry.js";
 import { getHarmonyCastSession } from "../services/harmony-cast/index.js";
 import { handleHarmonyCastWebSocket } from "./harmony-cast-routes.js";
@@ -33,7 +34,7 @@ export function parseCastWebSocketPath(pathname) {
 /**
  * @param {import("ws").WebSocket} ws
  * @param {string} serial
- * @param {{ earlyClientMessages?: unknown[], detachEarlyMessage?: () => void, sessionKey?: string, sessionToken?: string|null }} [early]
+ * @param {{ earlyClientMessages?: unknown[], detachEarlyMessage?: () => void, sessionKey?: string, sessionToken?: string|null, weakNetworkLowLatency?: boolean }} [early]
  */
 export async function handleCastWebSocket(ws, serial, early = {}) {
   const earlyClientMessages = early.earlyClientMessages ?? [];
@@ -137,6 +138,8 @@ export async function handleCastWebSocket(ws, serial, early = {}) {
           prefetchedClientMessages,
           serial,
           shouldAbort,
+          weakNetworkLowLatency: shouldUseWeakNetworkVideo(session, early.weakNetworkLowLatency),
+          videoBitRate: session.castOptions?.videoBitRate,
           onProxyListening: () => {
             ws.off("message", prefetchClientMessage);
             releaseEarly();

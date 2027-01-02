@@ -199,6 +199,7 @@ export function setupDeviceWebSocket(server, { relay = adbRelay } = {}) {
         detachEarlyMessage: () => ws.off("message", onEarlyMessage),
         sessionKey: requestUrl.searchParams.get("sessionKey") || castRoute.serial,
         sessionToken,
+        weakNetworkLowLatency: requestUrl.searchParams.get("weakNetworkLowLatency") === "1",
       });
     });
   });
