@@ -46,7 +46,7 @@ for (const colors of Object.values(palette)) {
 }
 
 async function fixture(browser, options, theme, authenticated) {
-  const context = await browser.newContext(options);
+  const context = await browser.newContext({...options, reducedMotion:"reduce"});
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   const errors = [];
@@ -177,8 +177,14 @@ try {
         const b=nav.getByRole("button",{name:label,exact:true});
         await b.click(); await page.locator(selector).waitFor();
         assert.equal(await b.getAttribute("aria-current"),"page");
-        assert.equal(await b.evaluate(el=>getComputedStyle(el).backgroundColor),rgb(c.container));
-        assert.equal(await b.evaluate(el=>getComputedStyle(el).color),rgb(c.onContainer));
+        // Existing transitions interpolate these colors after tab clicks.
+        // Wait for the final computed colors, rather than sampling a frame mid-transition.
+        await page.waitForFunction(({label,background,foreground}) => {
+          const item = [...document.querySelectorAll(".sidebar__tab[aria-current=page]")].find(el => el.textContent.trim() === label);
+          if (!item) return false;
+          const style = getComputedStyle(item);
+          return style.backgroundColor === background && style.color === foreground;
+        },{label,background:rgb(c.container),foreground:rgb(c.onContainer)});
         if (name==="mcp") {
           const mcp=page.locator(".mcp-primary-button").first();
           await mcp.waitFor();
