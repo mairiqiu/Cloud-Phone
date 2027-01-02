@@ -103,7 +103,8 @@
   outline-offset: 2px;
 }
 
-.sidebar__tab--active {
+.sidebar__tab--active,
+.sidebar__tab--active:hover {
   border-color: var(--line-strong);
   background: var(--brand-container);
   color: var(--brand-on-container);
