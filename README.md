@@ -6,7 +6,7 @@
 
 **用浏览器连真机：投屏、触控、文件、应用、终端，都在一个页面里；另有 Android 伴侣 App，在手机上管理设备与全屏投屏。**
 
-当前版本：**v1.30.4** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
+当前版本：**v1.30.5** · Node 后端 + Vue 3 Web + Android 客户端 · Android scrcpy 5.0.1 WebSocket + 鸿蒙 HDC JPEG + iOS WDA MJPEG 投屏
 
 [English](README.EN.md) · **中文**
 
@@ -214,6 +214,8 @@ images/readme/
 | **音频** | 开关、音频源、`audio-code`、码率、`audio-dup`（Android 13+）；可「禁用视频」仅音频（画布波形 + PCM，Android 11+） |
 | **设备** | 显示 ID、关屏投屏、保持唤醒、显示触摸点、关屏超时等 |
 | **屏幕** | 虚拟屏预设、`--new-display` 自定义分辨率/DPI、`--flex-display`、IME 策略、系统装饰；`--start-app` 在虚拟屏上启动应用 |
+
+**弱网低延迟模式**（Web 镜像投屏 → 视频，默认关闭）：公网、高延迟或弱网建议按需开启，优先最新画面，可能降低平滑度或丢弃过期音频块。浏览器按访问入口与设备记忆选择；正常内网保持关闭。仅 H.264 镜像投屏生效，启用后积压恢复会等待完整关键帧，控制权限和原生 Android 客户端行为不变。已经进入 TCP 缓冲的数据无法撤回，实际改善取决于网络环境。
 
 **投屏过程**
 

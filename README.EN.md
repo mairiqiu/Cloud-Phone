@@ -6,7 +6,7 @@
 
 **Manage real Android devices in the browser: cast, control, files, apps, and shell — plus an Android companion app for the gallery and fullscreen cast on your phone.**
 
-Current version: **v1.30.4** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
+Current version: **v1.30.5** · Node backend + Vue 3 web + Android app · Android scrcpy 5.0.1 WebSocket + HarmonyOS HDC JPEG + iOS WDA MJPEG cast
 
 [中文](README.md) · **English**
 
@@ -192,6 +192,8 @@ Images are embedded in the corresponding feature sections below.
 | **Audio** | Enable/disable, audio source, `audio-code`, bitrate, `audio-dup` (Android 13+); can **disable video** and keep audio-only (waveform + PCM, Android 11+) |
 | **Device** | Display id, screen-off casting, keep-awake, show touches, screen-off timeout, etc. |
 | **Screen** | Virtual display presets, `--new-display` custom resolution/DPI, `--flex-display`, IME policy, system decorations; `--start-app` launches on the virtual display |
+
+**Weak-network low-latency mode** (Web mirror cast → Video, off by default): enable as needed on public, high-latency or weak connections; it prioritizes the newest picture at the cost of possible reduced smoothness or discarded stale audio blocks. The browser remembers the opt-in per origin and device; leave it off for normal LAN use. Applies to H.264 mirror casting only, recovers at a complete keyframe boundary, and leaves existing control authorization and native Android client behavior unchanged. Already-buffered TCP bytes cannot be recalled, so actual improvement depends on the network.
 
 **Cast pipeline**
 
