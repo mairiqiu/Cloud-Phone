@@ -26,7 +26,8 @@ async function reservePort() {
 }
 
 const port = await reservePort();
-const backendPort = await reservePort();
+let backendPort = await reservePort();
+while (backendPort === port) backendPort = await reservePort();
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, [fileURLToPath(new URL("server.mjs", root))], {
   env: {
@@ -82,7 +83,11 @@ try {
         const size = await page.evaluate(async href => {
           const image = new Image();
           image.src = href;
-          await image.decode();
+          try {
+            await image.decode();
+          } catch (error) {
+            throw new Error(`Unable to decode ${href}: ${error.message}`);
+          }
           return [image.naturalWidth, image.naturalHeight];
         }, icon.href);
         assert.equal(size[0], size[1]);
