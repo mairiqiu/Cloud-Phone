@@ -61,7 +61,6 @@ try{
   const calls={starts:[],socketUrls:[],resets:0,touch:0,stops:0};
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
-  page.on("websocket",ws=>calls.socketUrls.push(ws.url()));
   await page.addInitScript(()=>{
     sessionStorage.setItem("cloud-phone-api-session-key",btoa("0".repeat(32)));
   });
@@ -91,6 +90,7 @@ try{
   });
   let activeWs;
   await page.routeWebSocket("**/api/devices/weak-fixture/cast/ws**",ws=>{
+    calls.socketUrls.push(ws.url());
     activeWs=ws;
     let sent=false;
     ws.onMessage(data=>{
