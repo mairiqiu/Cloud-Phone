@@ -21,7 +21,7 @@ final class BrandThemeAssertions {
             Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
         assertEquals(primary(theme), activity.getColor(R.color.auth_primary));
         TypedValue actual = new TypedValue();
-        assertTrue(activity.getTheme().resolveAttribute(com.google.android.material.R.attr.colorPrimary, actual, true));
+        assertTrue(activity.getTheme().resolveAttribute(androidx.appcompat.R.attr.colorPrimary, actual, true));
         int attrColor = actual.resourceId != 0 ? activity.getColor(actual.resourceId) : actual.data;
         assertEquals("Actual Material primary", primary(theme), attrColor);
         contrast(activity, R.color.auth_primary_text, R.color.auth_primary, "button");
