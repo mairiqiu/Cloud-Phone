@@ -85,7 +85,7 @@ async function fixture(browser, contextOptions, capability = "native") {
       "/api/access": { role: "admin" },
       "/api/auth/session": { authenticated: true, passwordConfigured: true },
       "/api/devices": { devices: [device] },
-      "/api/local-persistence": { runtimeState: { activeTab: "devices" }, settings: {}, logs: [] },
+      "/api/local-persistence": { runtimeState: { activeTab: "devices", "cloud-phone.icon-helper.preference": "never" }, settings: {}, logs: [] },
       "/api/logs": { logs: [] },
       [castPrefix + "start"]: { success: true, startupLogs: [], sessionKey: device.serial },
       [castPrefix + "status"]: { success: true, startupLogs: [] },
@@ -115,7 +115,16 @@ async function fixture(browser, contextOptions, capability = "native") {
     ws.onClose(() => calls.closed++);
   });
   await page.goto(origin);
-  await page.locator(".device-card").first().click();
+  // The mock online Android is already configured to never install the
+  // optional IconHelper. Keep the real installation consent gate untouched.
+  await page.locator(".device-card").first().waitFor();
+  try {
+    await page.locator(".device-card").first().click();
+  } catch (error) {
+    await capture(page, "fixture-entry-failed");
+    console.warn("Fixture entry text:", (await page.locator("body").innerText()).slice(0, 1500));
+    throw error;
+  }
   const workspace = page.locator(".device-workspace");
   await workspace.waitFor();
   await page.getByRole("button", { name: "开始投屏", exact: true }).click();
